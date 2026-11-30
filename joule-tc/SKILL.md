@@ -20,8 +20,10 @@ description: 제어기 평가 TC(테스트 케이스)의 정본인 **TC 카탈�
 
 ## 먼저 읽는다
 
-1. **정본은 저장소 문서다** - `docs/joule-tc-catalog.md`. 2절(결말 넷·메우는 틀) · 7절(빈 곳) ·
-   9절(단계와 완료 조건) · 11절(위험한 자리)를 손대는 일에 맞게 읽는다.
+1. **정본은 저장소 문서다** - 손대는 일에 맞게 읽는다.
+   체계(정본과 생성물 · 칸 · 적용 조건 · 선정 · 커버리지의 결말 넷)는 `docs/joule-tc-catalog.md`,
+   TC 를 짜는 규칙(무엇을 TC 로 삼는가 · 빠짐을 메우는 틀 · 치환)은 `docs/joule-tc-rules.md`,
+   아직 못 한 것과 그 조건은 `docs/joule-todo.md`, 모듈별 옛 조사는 `docs/joule-tc-survey.md` 다.
 2. `uv run --directory <Joule> joule-tc <하위 명령> --help`.
 3. **이 스킬과 저장소 문서가 다르면 저장소 문서가 맞다.** 옵션·칸 이름·판정 기준을 이 스킬에 복제하지 않는다.
 
@@ -64,7 +66,7 @@ description: 제어기 평가 TC(테스트 케이스)의 정본인 **TC 카탈�
 3. 출력에서 **그냥 지나치면 안 되는 것 넷**이다.
    - `생략 가능 후보` - **빼지 않고 표시만 한다. 사람이 결정한다.**
    - `TC 가 아니라 이 명령이 본다` - 기본 검증(`joule-verify basic`)·리프로그래밍(`joule-reprog`) 몫.
-   - `아직 TC 가 없다 - 사람이 손으로 본다` - 7절 빈 곳.
+   - `아직 TC 가 없다 - 사람이 손으로 본다` - `docs/joule-todo.md` 에 조건과 함께 적힌 것.
    - 규칙 메모(왜 이 탭이 들어왔나). 이름을 전부 보려면 `--tcs`, 넓혀도 TC 가 없는 모듈 이름은 `--left`.
 4. 계획 파일(`configs/plans/<제어기>.toml`)에 넣을 줄은 `--names` 가 찍는다. **도구가 그 파일을 고치지 않는다** -
    사람이 붙인다. `manual`·`skip` 줄을 지우지 않고 그대로 가져간다.
@@ -84,13 +86,14 @@ description: 제어기 평가 TC(테스트 케이스)의 정본인 **TC 카탈�
 2. 그 모듈 파일에 `[[tc]]` 를 더한다. 먼저 **같은 파일의 이웃 TC 를 읽고 그 모양을 따른다.**
    `basis` 에는 **설정 근거**(`Ecud_<모듈>.arxml` 의 어느 파라미터인지)를 적고, `params` 에는 그 파라미터 이름을 적는다.
 3. 제어기마다 다른 값은 프로파일로 뺀다. **설명 글은 치환하지 않는다** - TC TOML 은 사람이 읽는 문서이기도 하다
-   (11절). 치환은 메시지 이름·주소·시간 창·DID 목록처럼 **제어기마다 반드시 다른 값만** 한다.
+   (`docs/joule-tc-rules.md` "치환은 제어기마다 다른 값만 한다"). 치환은 메시지 이름·주소·시간 창·DID 목록처럼 **제어기마다 반드시 다른 값만** 한다.
 4. `gen` 넷 → `check` 넷 → 좁은 테스트.
 5. **골든이 떨어지면 TC 의 뜻이 바뀐 것이다** (주석·순서는 통과한다). 의도한 변경이면
    `JOULE_GOLDEN_UPDATE=1 pytest tests/test_tc_golden.py` 로 다시 뜨고 **바뀐 내용을 커밋에서 보인다.**
    의도하지 않았으면 멈추고 사용자에게 알린다 - 실기로 통과한 자산이 조용히 달라지는 것을 막는 못이다.
-6. **문서도 같이 고친다** (`docs/joule-tc-catalog.md`). 새로 알게 된 사실은 CLAUDE.md 가 아니라 docs 로 간다.
-7. 새로 만든 TC 는 **실기 전**이다. 그렇게 보고한다 (9절 8단계 - 실기는 can-bench-setup).
+6. **문서도 같이 고친다.** 새로 알게 된 사실은 CLAUDE.md 가 아니라 docs 로 간다 - 체계가 바뀌면
+   `docs/joule-tc-catalog.md`, 규칙을 얻었으면 `docs/joule-tc-rules.md`, 남은 일이 생기거나 끝났으면 `docs/joule-todo.md`.
+7. 새로 만든 TC 는 **실기 전**이다. 그렇게 보고한다 (실기는 can-bench-setup).
 
 ## D. 제어기 추가
 
@@ -106,7 +109,7 @@ description: 제어기 평가 TC(테스트 케이스)의 정본인 **TC 카탈�
 `joule-tc coverage <제어기> [--area <모듈>]`. 분모는 카탈로그 머리말이 아니라 **`Ecud_<모듈>.arxml` 재열거**다 -
 그래서 패치로 설정 항목이 늘면 빠짐으로 드러난다. 나무를 따로 줘야 하는 제어기는 `--project <경로>` 다.
 
-빠짐을 셋으로 가른다 (틀의 실례는 docs 2절 - `CanNm`·`Dcm`·`Nm`·`ComM`).
+빠짐을 셋으로 가른다 (틀은 `docs/joule-tc-rules.md` "무엇을 TC 로 삼는가", 실례는 `docs/history/tc-catalog.md` 의 빠짐을 메운 일지 - `CanNm`·`Dcm`·`Nm`·`ComM`).
 
 | 갈래 | 하는 일 |
 |---|---|
@@ -132,4 +135,4 @@ description: 제어기 평가 TC(테스트 케이스)의 정본인 **TC 카탈�
 - 보드에 쓰기·플래시 대조 - `cvd-project` (`joule-flash`)
 - 리프로그래밍·H-OTA - `hota` · `hota-tester` (`joule-reprog`·`joule-hota`)
 - 제어기 프로젝트 조사와 제어기 설정 초안 - Joule `joule-ecu-project`
-- 판정 기준·단계 종류를 새로 만드는 일은 Joule 코드 쪽이다. 필요해지면 **7절 "빈 곳"** 에 적고 멈춘다.
+- 판정 기준·단계 종류를 새로 만드는 일은 Joule 코드 쪽이다. 필요해지면 **`docs/joule-todo.md`** 에 조건과 함께 적고 멈춘다.

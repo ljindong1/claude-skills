@@ -37,7 +37,7 @@ UDS 루틴 - 아래 "세대별로 갈리는 것"). 세대 자체도 `.hcfg-r` �
 
 - 저장소 `D:\Mobase\asec_autotest_tool` (Joule). 그 폴더에서 `uv run <명령>`. 저장소가 없으면 멈추고 알린다.
 - 정본 문서 둘을 **먼저 읽는다**:
-  - **`docs/joule-hota.md`** - Tester 조작·계획 형식·함정 ("Tester" 메모, "싱글 메모리 제어기의 Tester").
+  - **`docs/joule-hota.md`** - Tester 조작·계획 형식·함정 ("Tester 로 묶어 돌리기", "Tester 프로젝트 다루기", "제어기별 Tester 구성").
   - **`docs/joule-reprog.md` 의 "OTA 세대 x 메모리 종류"** - **TC 를 어떻게 짜야 하는지가 거기서 나온다.**
     세대(1세대 `ES98765_01` / 2세대 `_02`)가 UDS 루틴 집합을, 메모리 종류(`FOTA_MMU_TYPE` 듀얼 /
     `FOTA_SINGLE_TYPE` 싱글)가 무선 흐름 유무·차단 뒤 보드 상태·앱 OEUK 보안 레벨을 가른다.
