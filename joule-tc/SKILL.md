@@ -109,7 +109,7 @@ description: 제어기 평가 TC(테스트 케이스)의 정본인 **TC 카탈�
 `joule-tc coverage <제어기> [--area <모듈>]`. 분모는 카탈로그 머리말이 아니라 **`Ecud_<모듈>.arxml` 재열거**다 -
 그래서 패치로 설정 항목이 늘면 빠짐으로 드러난다. 나무를 따로 줘야 하는 제어기는 `--project <경로>` 다.
 
-빠짐을 셋으로 가른다 (틀은 `docs/joule-tc-rules.md` "무엇을 TC 로 삼는가", 실례는 `docs/history/tc-catalog.md` 의 빠짐을 메운 일지 - `CanNm`·`Dcm`·`Nm`·`ComM`).
+빠짐을 셋으로 가른다 (틀은 `docs/joule-tc-rules.md` "빠짐을 셋으로 가른다", 실례는 `docs/history/tc-catalog.md` 의 빠짐을 메운 일지 - `CanNm`·`Dcm`·`Nm`·`ComM`).
 
 | 갈래 | 하는 일 |
 |---|---|
