@@ -9,6 +9,21 @@ SWP Delivery_Patch 티켓 하나를 출발점으로 **연결된 자료 전부**�
 
 > **이 스킬이 존재하는 이유.** 패치 티켓 본문에는 `Dcm_R44 2.1.1.0_HF2 → 2.1.1.0_HF4` 같은 한 줄만 있다. 실제로 무엇이 바뀌는지, 적용하면 어떤 에러가 새로 뜨는지, 어떤 결함이 고쳐지는지는 **티켓에 링크조차 없는 자료들**에 흩어져 있다. 2026-11-05 실측: 티켓 하나를 끝까지 따라가니 IMS 18건 + ECM 4건이 나왔고, 그 안에 **티켓에 전혀 등장하지 않는 중간 버전의 변경 6건**과 **패치 후 새로 뜨는 Validation 에러 — 신규 16개 + 변경 1개**가 있었다. 사람이 매번 이걸 다 뒤지지 않게 하는 것이 목적이다.
 
+## Atlassian MCP 도구 이름 (2026-12-02 기준) — 본문의 옛 이름은 이 표로 바꿔 읽는다
+
+사용자가 Atlassian 커넥터를 V2 로 다시 연결하면서(2026-12-01~02) 도구 이름과 호출 방법이 바뀌었다. 아래 본문과 실측 기록에 남은 옛 이름은 **당시 사실의 기록**이다. 호출할 때는 오른쪽 열을 쓴다. `run.cmd` 허용 목록에 옛 이름이 남아 있으면, 무인 실행에서 Confluence 호출이 전부 자동으로 거부된다. 그래도 종료 코드는 0 이다(ecody-ecm-monitor 2026-12-02 실측).
+
+| 옛 이름 (없음) | 지금 쓰는 것 |
+| --- | --- |
+| `getConfluencePageDescendants(pageId, depth)` | `executeRead(name="getConfluenceContentDescendants", cloudId, inputs={contentId, depth:1, limit:250})` |
+| `getConfluencePage(pageId, contentFormat)` | `getConfluenceContent(cloudId, content_id, content_format, detail="full")` — `detail="full"` 이 없으면 요약만 온다. 고치려고 읽을 때는 `draft=true` 를 더해 `snapshotToken` 을 받는다 |
+| `createConfluencePage(spaceId, parentId, title, contentFormat, body)` | `createConfluenceContent(cloudId, contentType="page", parent={spaceId:"43843599", parentContentId:"…"}, title, body={format:"html", value:…})` — `contentType="page"` 를 꼭 준다 |
+| `updateConfluencePage(pageId, contentFormat, body, versionMessage)` | `updateConfluenceContent(cloudId, contentId, body={format:"html", value:…}, snapshotToken, versionMessage, title?)` — `draft` 는 넣지 않는다(넣으면 발행되지 않는다). `snapshot_stale` 이면 다시 읽고 다시 적용한다 |
+| `searchConfluenceUsingCql(cql)` | `searchConfluence(cloudId, cql)` |
+| `getContentFormatGuide(toolName)` | `executeRead(name="getContentFormatGuide", inputs={toolName:"createConfluencePage"})` — 이 작업 이름은 그대로다 |
+
+새 커넥터에서 응답 크기, `ac:link` 변환 같은 실측 사실이 그대로인지는 아직 다시 재 보지 않았다(2026-12-02). 다르게 나오면 해당 행을 고친다. 새 커넥터에는 라벨 추가 작업(`addLabelsToConfluenceContent`)이 생겼다. 하지만 **라벨은 다루지 않는다는 사용자 방침(2026-11-07)은 그대로다** — 쓰지 않는다. 대응표 전체의 정본은 `confluence-writing` 스킬 `references/confluence-ops.md` §0 이다.
+
 ## 입력과 산출물 — 이 셋 밖은 내 일이 아니다
 
 | | |
@@ -41,7 +56,7 @@ SWP Delivery_Patch 티켓 하나를 출발점으로 **연결된 자료 전부**�
 | 일별 기록 | 묶음 페이지 **`380698635`** "일별 기록 (eCoDY IMS 패치 모니터링)" 하위. 제목 `eCoDY IMS 패치 모니터링 YYYY-MM-DD (요일)` |
 | 추적 기준선 | **2026-11-05 00:00 KST** (= `2026-11-04T15:00:00Z`). 기준점 페이지 `380764172` 가 이 값을 들고 있다 |
 | 패치 목록 색인 | 부모의 **페이지 속성 보고서 매크로가 자동으로 그린다** — 스킬이 목록 표를 손으로 고치지 않는다. 스킬이 쓰는 곳은 `PATCH-INDEX-BEGIN ~ END` 영역(마지막 실행)뿐이다 |
-| **페이지 양식** | ⭐ **표본도 5장이다** (2026-11-07 2차 개정) — 대표 표본 **`380665864`** "패치 표본 페이지 양식" + 부록 표본 **`381681768`**(부록 A 변경의 뿌리) · **`381681788`**(부록 B 우리 형상 변경 지도) · **`381747311`**(부록 C 막힌 것과 끝난 논의) · **`381747332`**(부록 D 근거 문서와 첨부). 만들 장에 해당하는 표본을 `getConfluencePage(contentFormat="html")` 로 읽어 **골격을 그대로 복제하고 태그 사이 글자만 바꾼다** — 마크업을 손으로 짓지 않는다. 부록 표본의 푸터 마커는 `<티켓키>`·`<대표 pageId>` 자리표시라 갱신 판정에 끼어들지 않는다. 원본은 전역 템플릿 "모빌진 패치 티켓 정리"(MCP 로는 못 읽는다) |
+| **페이지 양식** | ⭐ **표본도 5장이다** (2026-11-07 2차 개정) — 대표 표본 **`380665864`** "패치 표본 페이지 양식" + 부록 표본 **`381681768`**(부록 A 변경의 뿌리) · **`381681788`**(부록 B 우리 형상 변경 지도) · **`381747311`**(부록 C 막힌 것과 끝난 논의) · **`381747332`**(부록 D 근거 문서와 첨부). 만들 장에 해당하는 표본을 `getConfluenceContent(content_format="html", detail="full")` 로 읽어 **골격을 그대로 복제하고 태그 사이 글자만 바꾼다** — 마크업을 손으로 짓지 않는다. 부록 표본의 푸터 마커는 `<티켓키>`·`<대표 pageId>` 자리표시라 갱신 판정에 끼어들지 않는다. 원본은 전역 템플릿 "모빌진 패치 티켓 정리"(MCP 로는 못 읽는다) |
 | **첨부** | 🔴 **스킬이 올리지 않는다. 사용자가 직접 올린다**(사용자 방침 2026-11-06). 페이지에는 IMS 첨부의 **목록**(파일명·크기·날짜·올린 사람·재배포 여부)만 §7 에 적는다. 받는 길도 올리는 길도 **크롬 + 2FA 세션**이라 무인 실행에서 애초에 못 한다 — 아래 함정 표에 실측을 남겼다. 스킬은 **"첨부 필요" 안내를 페이지에 쓰지 않는다** |
 | **라벨** | 🔴 **다루지 않는다** (사용자 방침 2026-11-07). 부모의 목록 보고서가 `label = 'patch'` 로 모으고 **MCP 는 라벨을 못 단다**(2026-11-06 실험)는 사실은 함정 표에 기록으로만 남긴다. 스킬은 **라벨을 조회하지도, 보고하지도 않고, 페이지·일지·보고에 "라벨을 붙여 주세요" 를 쓰지 않는다.** 목록 표에서 빠진 줄은 사용자가 보고 바로 처리한다 |
 | **실행 방식** | 예약 작업은 `wscript.exe <스킬폴더>\run-hidden.vbs` 를 부른다 → **창이 뜨지 않는다.** `run.cmd` 를 작업에 직접 걸면 빈 콘솔 창이 몇 분 떠 있어 멈춘 줄 알고 닫게 되고, **닫으면 실행이 죽는다**(사용자 실측). 등록·교체는 `setup-task.ps1` — 기존 작업이 있으면 **실행 대상만** 바꾸고 트리거·설정은 손대지 않는다 |
@@ -59,7 +74,7 @@ SWP Delivery_Patch 티켓 하나를 출발점으로 **연결된 자료 전부**�
 **사내 Confluence(mobaseasec) — 생성·수정 가능, 삭제 금지**
 - 생성: 부모 `334594056` 아래 **① 구간 내 신규 티켓의 패치 페이지**(P8N — 무인 실행도 만든다), **② 일별 기록 페이지**(`380698635` 하위). 기준선 이전의 과거 티켓은 만들지 않고 일지의 목록에만 올린다. 🔴 **그 목록을 근거로 작업을 제안하지 않는다** (사용자 방침 2026-11-07 — "기존 것은 작업 완료한 것이라 안 해도 된다. 앞으로 일어나는 것 중심으로 간다").
 - 수정 허용 범위는 둘뿐이다: ① 이 스킬이 관리하는 패치 페이지 본문, ② 부모 페이지의 `PATCH-INDEX` 관리 영역.
-- 모든 수정은 **직전 `getConfluencePage(contentFormat="html")` → 필요한 부분만 바꿈 → 나머지는 받은 html 그대로 → `updateConfluencePage`** 순서를 지킨다. MCP 는 본문 전체를 교체하므로, 받은 html 을 건너뛰고 새로 쓰면 사람이 붙여 둔 내용·첨부가 사라진다.
+- 모든 수정은 **직전 `getConfluenceContent(content_format="html", detail="full", draft=true)` → 필요한 부분만 바꿈 → 나머지는 받은 html 그대로 → 받은 `snapshotToken` 으로 `updateConfluenceContent`** 순서를 지킨다. MCP 는 본문 전체를 교체하므로, 받은 html 을 건너뛰고 새로 쓰면 사람이 붙여 둔 내용·첨부가 사라진다.
 - 삭제·이동(`parentId` 변경)은 하지 않는다.
 
 **사내 Redmine — 건드리지 않는다**
@@ -178,7 +193,7 @@ python <저장소>\ecody-search\scripts\ecm_api.py check
 
 **구간은 직전 실행이 정한다.** 주말·휴일·실패가 끼어도 빈틈이 생기지 않는다 (`ecody-ecm-monitor` 와 같은 사슬 방식).
 
-1. `getConfluencePageDescendants(pageId="380698635", depth=1)` 로 일지 목록을 받아 **날짜가 가장 늦은 1건**을 읽고 `IMS-WINDOW-END-UTC:\s*(\S+)` 를 뽑는다. 이 값이 `WINDOW_START`.
+1. `executeRead(name="getConfluenceContentDescendants", cloudId="mobaseasec.atlassian.net", inputs={contentId:"380698635", depth:1, limit:250})` 로 일지 목록을 받아 **날짜가 가장 늦은 1건**을 읽고 `IMS-WINDOW-END-UTC:\s*(\S+)` 를 뽑는다. 이 값이 `WINDOW_START`.
 2. 그 기록이 없으면(일지가 전부 지워진 경우) `WINDOW_START` = **오늘 00:00 KST** (= 전날 15:00 UTC). 정상 상태에서는 기준점 페이지 `380764172` 가 최소 1건을 보장한다 — 없으면 보고에 **"일지가 사라졌다"**를 적는다.
    > 🔴 **과거를 소급하지 않는 이유.** 기준 날짜 없이 미종결 티켓을 전부 긁으면 백로그 수십 건에 페이지를 만들어 버린다. 그래서 **첫 실행은 오늘부터**다. 과거 티켓은 사용자가 지시할 때만 만든다 (사용자 방침 2026-11-06).
 3. `WINDOW_END` = 현재 UTC (P0 에서 구한 값).
@@ -186,8 +201,8 @@ python <저장소>\ecody-search\scripts\ecm_api.py check
 
 ### P2-2. 페이지가 있는 티켓 — 갱신 대상
 
-1. `getConfluencePageDescendants(cloudId="mobaseasec.atlassian.net", pageId="334594056", depth=1)` 로 하위 페이지 목록(id·제목)을 받는다.
-2. 각 페이지를 `getConfluencePage(contentFormat="markdown")` 로 읽어 푸터 마커를 뽑는다.
+1. `executeRead(name="getConfluenceContentDescendants", cloudId="mobaseasec.atlassian.net", inputs={contentId:"334594056", depth:1, limit:250})` 로 하위 페이지 목록(id·제목)을 받는다.
+2. 각 페이지를 `getConfluenceContent(content_format="markdown", detail="full")` 로 읽어 푸터 마커를 뽑는다.
 
 | 마커 | 뜻 | 정규식 |
 | --- | --- | --- |
@@ -277,7 +292,7 @@ python <스킬폴더>/../ecody-search/scripts/ims_api.py search   --queries '[{"
 | **짝 패치 페이지도 함께** | FBL·APP 은 한 쌍이다. 한쪽만 새 규격이면 다음에 또 헷갈린다 |
 | 무인 실행에서는 **돌지 않는다** | 사람이 명시적으로 요청할 때만. 전면 교체는 무인으로 할 일이 아니다 (P8-A 참조) |
 
-반영은 P8-B(사람이 있을 때 ADF 왕복)로 한다. 본문이 길면 `updateConfluencePage` 응답이
+반영은 P8-B(사람이 있을 때 ADF 왕복)로 한다. 본문이 길면 `updateConfluenceContent` 응답이
 잘릴 수 있다 — "발행 시 유의" 를 먼저 읽어라.
 
 ## P3. 티켓 정독
@@ -380,7 +395,7 @@ python <저장소>\ecody-search\scripts\ecm_api.py read <pageId들> --max 60000 
 >
 > ⭐ **§1 은 페이지 속성 매크로로 쓴다.** 부모의 보고서 매크로가 이 값을 모아 목록 표를 자동으로 그린다 — **속성 이름이 흔들리면 열이 어긋난다.** **11개** 항목(2026-11-07 3차 개정 — 20개에서 줄였다)의 이름·순서는 **대표 표본 `380665864`** 가 정본이고, 부모 페이지 `334594056` 와 전역 템플릿 "모빌진 패치 티켓 정리" 에도 같은 목록이 있다. 셋이 어긋나면 안 된다. 🔴 **⭕ 여섯 이름**(`구분`·`변경 모듈`·`SWP 버전`·`유형 / 상태`·`사내 진행 상태`·`자료 공백`)**은 보고서 매크로가 글자 그대로 쓰므로 얼어 있다** — 바꾸면 부모의 매크로 `data-parameters` 도 같은 회차에 고친다. 뺀 아홉이 어디로 갔는지는 `page-format.md` §1.0 이 정본이다.
 >
-> **마크업은 짓지 않고 복제한다.** 만들 장에 해당하는 표본을 `getConfluencePage(contentFormat="html")` 로 읽어 그 골격을 그대로 쓰고, **태그 사이의 글자만** 바꾼다. 지금까지 난 실수는 전부 손으로 마크업을 지은 자리에서 났다.
+> **마크업은 짓지 않고 복제한다.** 만들 장에 해당하는 표본을 `getConfluenceContent(content_format="html", detail="full")` 로 읽어 그 골격을 그대로 쓰고, **태그 사이의 글자만** 바꾼다. 지금까지 난 실수는 전부 손으로 마크업을 지은 자리에서 났다.
 >
 > 🔴 **표본은 다섯 장이다 — 대표만 읽고 부록을 손으로 짓지 않는다.** 대표 `380665864` / 부록 A `381681768` / 부록 B `381681788` / 부록 C `381747311` / 부록 D `381747332`. 대표 표본의 "페이지 구성" 표가 이 넷을 링크로 들고 있다.
 >
@@ -447,7 +462,7 @@ P6 에서 **갱신 필요**로 판정됐고, 그 변화가 **부록 1~2장에만
 
 > ⭐ **3차 개정이 무인의 손을 넓혔다.** 속성에서 아홉을 본문으로 내리면서 **담당자·일정·수평전개 변화가 부록으로 떨어졌다** — 예전에는 전부 "속성값 변화"라 대표를 건드려야 했고, 그래서 무인은 아무것도 못 하고 대기로만 남겼다. 지금은 **거의 모든 일상 변화를 무인이 부록에서 끝낼 수 있다.**
 
-2. 해당 부록을 `getConfluencePage(contentFormat="html")` → 바꿀 부분만 교체 → 나머지는 받은 html 그대로 → `updateConfluencePage`.
+2. 해당 부록을 `getConfluenceContent(content_format="html", detail="full", draft=true)` → 바꿀 부분만 교체 → 나머지는 받은 html 그대로 → 받은 `snapshotToken` 으로 `updateConfluenceContent`(`draft` 없이).
 3. 부록에는 속성 매크로도 사람 칸도 없다 — 덮을 위험이 없다. 단 **`IMS-PATCH-SUB` 푸터는 그대로 남긴다.**
 4. **대표의 `IMS-UPDATED`·`IMS-COMMENTS` 마커는 올린다** — 실제로 반영했으므로. 🔴 **`IMS-GUIDE-REV` 는 안내 개정을 실제로 반영했을 때만 올린다** — 새 문답만 들어온 회차에 함께 올리면 다음 회차가 개정을 놓친다. 대표 본문의 다른 곳은 손대지 않는다. 경과 표(§1.1)에 한 줄 추가가 필요하면 그것만 함께 바꾼다.
 5. 일지에 **갱신 완료**로 적는다 — 어느 하위 몇 번을 왜 고쳤는지.
@@ -498,9 +513,9 @@ P2-3 에서 나온 **구간 내 신규 + 페이지 없음** 티켓마다 수행�
 
 | 순 | 호출 | 비고 |
 | --- | --- | --- |
-| ① | `createConfluencePage(spaceId="43843599", parentId="334594056", contentFormat="html", title="<대표 제목>")` | 이 시점의 본문은 **서두 + §1 속성·경과 + §2 + §3 + §4 + §5 + §6** 까지. 부록 링크는 아직 비어 있다 |
-| ② | 부록 A~D 를 각각 `parentId=<대표 id>` 로 생성 | 제목은 고정 넷. 첫 문단에 **대표로 돌아가는 링크**, 푸터에 `IMS-PATCH-SUB` |
-| ③ | ⭐ 대표의 **다섯 군데만** 채운다 — 📑 부록 표 네 칸 + 푸터 `IMS-SUBPAGES` 한 줄 | **크롬 ADF 왕복으로 그 다섯 노드만 갈아끼운다.** 본문을 다시 보내지 않는다(2026-11-07 실측: 대표가 약 20k 여서 통째 교체는 생길 이유가 없다). 크롬이 없는 세션이면 `getConfluencePage(contentFormat="html")` → 교체 → `updateConfluencePage` 로 돌리고, 그럴 때는 받은 html 을 그대로 돌려주고 다섯 군데만 끼워넣는다 |
+| ① | `createConfluenceContent(contentType="page", parent={spaceId:"43843599", parentContentId:"334594056"}, title="<대표 제목>", body={format:"html", value:…})` | 이 시점의 본문은 **서두 + §1 속성·경과 + §2 + §3 + §4 + §5 + §6** 까지. 부록 링크는 아직 비어 있다 |
+| ② | 부록 A~D 를 각각 `parent={spaceId:"43843599", parentContentId:<대표 id>}` 로 생성 | 제목은 고정 넷. 첫 문단에 **대표로 돌아가는 링크**, 푸터에 `IMS-PATCH-SUB` |
+| ③ | ⭐ 대표의 **다섯 군데만** 채운다 — 📑 부록 표 네 칸 + 푸터 `IMS-SUBPAGES` 한 줄 | **크롬 ADF 왕복으로 그 다섯 노드만 갈아끼운다.** 본문을 다시 보내지 않는다(2026-11-07 실측: 대표가 약 20k 여서 통째 교체는 생길 이유가 없다). 크롬이 없는 세션이면 `getConfluenceContent(content_format="html", detail="full", draft=true)` → 교체 → `updateConfluenceContent`(받은 `snapshotToken`) 로 돌리고, 그럴 때는 받은 html 을 그대로 돌려주고 다섯 군데만 끼워넣는다 |
 
 > ⭐ **부록 링크는 📑 표 한 곳에만 둔다** (2026-11-07 실측, 199).
 >

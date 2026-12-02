@@ -18,7 +18,8 @@ Confluence 페이지를 **어떻게 쓰고 올릴까**의 정본 규약. 톤·�
 | **mobaseasec.atlassian.net** | **사내** | ⭐ **기본값** — 별도 언급 없으면 여기 |
 | **ljindong.atlassian.net** (TECH) | **개인** | 사용자가 지정 시: "개인 위키에", "TECH 스페이스에", "내 컨플루언스에" |
 
-- `getAccessibleAtlassianResources`로 대상 cloudId 확인.
+- `getAccessibleAtlassianResources`로 대상 사이트가 연결돼 있는지 확인. 🔴 **2026-12-02 재연결 뒤에는 `mobaseasec` 만 연결돼 있다** — 개인 사이트 요청이면 사용자가 커넥터에서 개인 사이트를 다시 허용해야 한다고 알리고 멈춘다.
+- ⭐ **도구 이름이 2026-12-02 에 바뀌었다** — `getConfluencePage`·`createConfluencePage`·`updateConfluencePage`·`getConfluencePageDescendants` 는 없다. 대응표와 새 호출 방법(`detail="full"`, `draft=true` 로 읽어 `snapshotToken` 받기, `contentType="page"`)은 `references/confluence-ops.md` §0 이 정본이다. 다른 스킬도 이 표를 따른다.
 - **스페이스·부모 페이지는 매번 확인** — 특히 사내는 스페이스가 여럿이므로 가정 금지. 개인은 TECH 기본.
 - mobaseasec **신규 프로젝트 페이지 세트 개설**은 `confluence-project-page` 스킬로 — 본 스킬은 기술 문서·일반 페이지.
 
@@ -36,9 +37,9 @@ Confluence 페이지를 **어떻게 쓰고 올릴까**의 정본 규약. 톤·�
 
 ## 3. 🚫 사고 방지 절대 규칙
 
-1. **사용자 허락 없이 `updateConfluencePage`를 호출하지 않는다.** 오타 한 글자도 예외 없음. 새 페이지 생성의 후속(부모 목차 갱신 등)도 별개의 수정 작업 — 기본은 하지 않음(연결 최소화 정책), 요청 시 별도 허락.
-2. **update 직전에 반드시 `getConfluencePage`로 최신 본문 fetch.** MCP는 부분 수정 미지원 — body는 전체 교체이며, fetch 생략 시 사용자 편집이 통째로 사라진다.
-3. **첨부(SVG·이미지) 있는 페이지는 반드시 `contentFormat: "html"` 왕복.** markdown 왕복 시 `<figure>` 참조가 깨져 이미지가 사라진다. `data-id`/`data-collection`은 한 글자도 변경 금지.
+1. **사용자 허락 없이 `updateConfluenceContent`를 호출하지 않는다.** 오타 한 글자도 예외 없음. 새 페이지 생성의 후속(부모 목차 갱신 등)도 별개의 수정 작업 — 기본은 하지 않음(연결 최소화 정책), 요청 시 별도 허락.
+2. **update 직전에 반드시 `getConfluenceContent(detail="full", draft=true)`로 최신 본문과 `snapshotToken` fetch.** body는 전체 교체이며, fetch 생략 시 사용자 편집이 통째로 사라진다.
+3. **첨부(SVG·이미지) 있는 페이지는 반드시 html 왕복**(읽기 `content_format: "html"`, 쓰기 `body.format: "html"`). markdown 왕복 시 `<figure>` 참조가 깨져 이미지가 사라진다. `data-id`/`data-collection`은 한 글자도 변경 금지.
 4. **표가 포함된 신규 페이지는 `html`로 작성 + 셀 `data-colwidth` 폭 배분** (formatting-cheatsheet §2.2 — `<colgroup>` 직접 작성 금지, 저장 시 제거됨). 표 없는 페이지만 markdown.
 5. **본문 헤더는 H3부터.** H1(title 중복)·H2(과대) 금지 — 모든 페이지 예외 없음.
 6. **SVG는 `svg-creation` 스킬을 먼저 활성화**해 작성 (viewBox-only, 한글 폰트 스택). MCP 자동 첨부 불가 — 파일 제공 + 자리 표시 blockquote + 사용자 드래그앤드롭.

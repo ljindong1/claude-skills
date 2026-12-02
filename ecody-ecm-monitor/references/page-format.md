@@ -1,6 +1,6 @@
 # 일일 모니터링 페이지 형식 (정본)
 
-`createConfluencePage`에 `contentFormat="html"`로 보낸다. 헤더는 H3부터. 표는 `<colgroup>` 없이 모든 셀에 `data-colwidth`, `<table data-layout="default" data-display-mode="fixed">`. 기준 폭 760.
+`createConfluenceContent`에 `contentType="page"`, `body={format:"html", value:…}` 로 보낸다. 헤더는 H3부터. 표는 `<colgroup>` 없이 모든 셀에 `data-colwidth`, `<table data-layout="default" data-display-mode="fixed">`. 기준 폭 760.
 
 ## 링크 규칙
 

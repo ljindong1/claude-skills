@@ -46,7 +46,7 @@
 ## 생성 후 검증
 
 ```
-getConfluencePage(cloudId, pageId, contentFormat="html")
+getConfluenceContent(cloudId, content_id=pageId, content_format="html", detail="full")
 ```
 로 다시 읽어 4개 매크로 div 가 모두 살아있는지 확인한다. 매크로가 `<p>텍스트</p>` 로
-바뀌어 있으면 contentFormat 이 html 이 아니었거나 data-parameters 가 손상된 것이다.
+바뀌어 있으면 body.format 이 html 이 아니었거나 data-parameters 가 손상된 것이다.

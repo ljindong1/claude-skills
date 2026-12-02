@@ -42,9 +42,14 @@ set LOG=logs\run-%YM%.log
 echo.>> "%LOG%"
 echo ===== %NOW% RUN START =====>> "%LOG%"
 
+REM Atlassian tool names follow the connector re-added on 2026-12 (V2):
+REM mcp__claude_ai_Atlassian_MCP__*. The old names (mcp__claude_ai_Atlassian__
+REM getConfluencePage etc.) no longer exist; an allow list with old names
+REM silently denies every Confluence call. executeRead runs the page-tree
+REM listing (getConfluenceContentDescendants) and getContentFormatGuide.
 claude -p "/ecody-ecm-monitor" ^
   --permission-mode acceptEdits ^
-  --allowedTools "Bash(python *),PowerShell(python *),Read,Write,ToolSearch,mcp__claude_ai_Atlassian__getConfluencePageDescendants,mcp__claude_ai_Atlassian__getConfluencePage,mcp__claude_ai_Atlassian__createConfluencePage,mcp__claude_ai_Atlassian__updateConfluencePage,mcp__claude_ai_Atlassian__getContentFormatGuide" ^
+  --allowedTools "Bash(python *),PowerShell(python *),Read,Write,ToolSearch,mcp__claude_ai_Atlassian_MCP__getConfluenceContent,mcp__claude_ai_Atlassian_MCP__createConfluenceContent,mcp__claude_ai_Atlassian_MCP__updateConfluenceContent,mcp__claude_ai_Atlassian_MCP__searchConfluence,mcp__claude_ai_Atlassian_MCP__executeRead,mcp__claude_ai_Atlassian_MCP__discover" ^
   --permission-prompts none ^
   --output-format json >> "%LOG%" 2>&1
 

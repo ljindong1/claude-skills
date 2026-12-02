@@ -11,8 +11,12 @@ description: 서로 다른 Confluence 사이트(인스턴스) 간에 페이지·
 
 | | 읽기 | 쓰기 |
 | --- | --- | --- |
-| MCP 승인된 사이트 | ⭕ `getConfluencePage` | ⭕ `createConfluencePage` |
+| MCP 승인된 사이트 | ⭕ `getConfluenceContent` | ⭕ `createConfluenceContent` |
 | MCP 미승인 사이트 | ⭕ 브라우저 REST (`?expand=body.storage`) | ⭕ 브라우저 클립보드 자동화 (경로 C) |
+
+> ⭐ **도구 이름이 2026-12-02 에 바뀌었다.** `getConfluencePage`·`createConfluencePage`·`updateConfluencePage`·`getConfluencePageDescendants`·`searchConfluenceUsingCql` 는 없다. 대응표와 새 호출 방법은 `confluence-writing` 스킬 `references/confluence-ops.md` §0 이 정본이다.
+>
+> 🔴 **2026-12-02 재연결 뒤 MCP 승인 사이트는 `mobaseasec` 하나뿐이다.** 개인 `ljindong.atlassian.net` 은 지금 미승인 쪽(경로 B·C)으로 판정된다.
 
 > ⭐ **경로 C(클립보드)가 서식 충실도가 더 높다.** 같은 Confluence끼리는 에디터 클립보드가 내부 문서 포맷을 그대로 실어 나르므로 패널·형광펜·코드블록이 번역 없이 넘어간다. 그리고 **첨부 이미지(SVG·PNG)도 경로 C에서는 자동 복원된다** — "첨부는 사용자가 직접"이라는 옛 전제는 틀렸다. `references/clipboard-automation.md` §5.
 
@@ -26,14 +30,14 @@ getAccessibleAtlassianResources 호출
   │    있음 → 쓰기: MCP (경로 A/B로 읽어 변환 후 발행) — 단, 첨부가 있으면 경로 C 권장
   │    없음 → 쓰기: 브라우저 클립보드 (경로 C) — 중단하지 않는다
   └ 소스 사이트가 목록에 있나?
-       있음 → 읽기: MCP (하위 트리는 getConfluencePageDescendants depth 5~10)
+       있음 → 읽기: MCP (하위 트리는 executeRead getConfluenceContentDescendants depth 5~10)
        없음 → 읽기: 브라우저 (references/access-routing.md)
 ```
 
 토큰은 **계정 하나** 기준이며 그 계정이 멤버인 사이트만 뜬다. 회사 계정(예: jdlee@mobaseasec.com)으로 인증돼 있으면 개인 사이트는 안 보이는 것이 정상이고, 커넥터를 개인 계정으로 재연결하면 반대로 회사 사이트가 사라진다. 양쪽을 MCP로 보려면 한 계정이 양쪽 멤버여야 한다(개인 사이트에 회사 계정 초대 — 관리형 계정이면 회사가 통제한다는 점만 알리고 판단은 사용자 몫). 사용자가 "ljindong도 MCP 되나요?"라고 물으면 이 구조를 설명하고, 안 하겠다고 하면 경로 C로 그대로 간다.
 
 - URL 형태: 페이지 `…/pages/<pageId>/<슬러그>`, 폴더 `…/folder/<folderId>`. **URL 슬러그는 제목이 아니다** — 실제 제목은 API·`document.title`로 읽는다.
-- 소스가 **폴더**면 `getConfluencePageDescendants`는 404다. `searchConfluenceUsingCql`로 `parent = <folderId> AND type = page`를 조회해 직계를 얻고, 각 페이지에 descendants를 건다.
+- 소스가 **폴더**면 옛 `getConfluencePageDescendants`는 404였다. 새 `getConfluenceContentDescendants` 는 설명상 폴더도 받는다(2026-12-02 미실측). 먼저 그것으로 시도하고, 안 되면 `searchConfluence`로 `parent = <folderId> AND type = page`를 조회해 직계를 얻고, 각 페이지에 descendants를 건다.
 - 브라우저를 쓰기 전에 이유를 설명하고 승인을 받는다. Claude in Chrome 연결 브라우저가 둘 이상이면 **사용자가 고른다**(다른 PC를 골랐다 끊긴 사고가 있었다).
 
 ---

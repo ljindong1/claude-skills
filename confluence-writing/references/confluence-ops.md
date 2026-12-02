@@ -1,6 +1,29 @@
 # Confluence MCP 운영 규약
 
-Atlassian MCP(`createConfluencePage` / `updateConfluencePage` / `getConfluencePage`)로 발행·수정하는 메커니즘 전부. 본문 표현은 formatting-cheatsheet.md 담당.
+Atlassian MCP(`createConfluenceContent` / `updateConfluenceContent` / `getConfluenceContent`)로 발행·수정하는 메커니즘 전부. 본문 표현은 formatting-cheatsheet.md 담당.
+
+## 0. 도구 이름과 호출 방법 (2026-12-02 기준) ⭐ 정본
+
+사용자가 Atlassian 커넥터를 V2 로 다시 연결하면서(2026-12-01~02) 도구 이름과 호출 방법이 바뀌었다. **다른 스킬의 Confluence 호출도 이 표가 정본이다.** 옛 이름은 더 이상 없다. 도구 전체 이름은 `mcp__claude_ai_Atlassian_MCP__<이름>` 이다(옛 접두사 `mcp__claude_ai_Atlassian__` 는 없어졌다).
+
+| 하는 일 | 옛 이름 (없음) | 지금 쓰는 것 |
+| --- | --- | --- |
+| 하위 페이지 목록 | `getConfluencePageDescendants(pageId, depth)` | `executeRead(name="getConfluenceContentDescendants", cloudId, inputs={contentId, depth, limit})` — depth 기본 2·최대 10, limit 최대 250, 다음 쪽은 `cursor` |
+| 페이지 읽기 | `getConfluencePage(pageId, contentFormat)` | `getConfluenceContent(cloudId, content_id, content_format, detail="full")` — **`detail="full"` 을 빼면 본문 없이 제목·요약만 온다** |
+| 수정하려고 읽기 | 위와 같음 | `getConfluenceContent(…, content_format="html", detail="full", draft=true)` → 응답의 **`snapshotToken`** 을 기억한다. 일반 페이지(type=page)는 초안으로 읽어야 수정에 쓸 수 있는 토큰이 온다 |
+| 페이지 만들기 | `createConfluencePage(spaceId, parentId, title, contentFormat, body)` | `createConfluenceContent(cloudId, contentType="page", parent={spaceId, parentContentId}, title, body={format:"html"\|"markdown", value})` — **`contentType="page"` 를 꼭 준다**(도구의 기본 권장이 live_doc 이다) |
+| 페이지 고치기 | `updateConfluencePage(pageId, contentFormat, body, versionMessage)` | `updateConfluenceContent(cloudId, contentId, body={format, value}, snapshotToken, versionMessage, title?)` — **`draft` 는 넣지 않는다**(넣으면 발행되지 않고 초안만 저장된다). `snapshot_stale` 이면 다시 읽고 바꿀 부분을 다시 적용한다. 같은 본문을 그대로 다시 보내지 않는다 |
+| CQL 검색 | `searchConfluenceUsingCql(cql)` | `searchConfluence(cloudId, cql, limit, cursor)` |
+| 형식 안내 | `getContentFormatGuide(toolName)` | `executeRead(name="getContentFormatGuide", inputs={toolName:"createConfluencePage"})` · 수정은 `"updateConfluencePage"`. 이 작업 이름 두 개는 옛 이름 그대로다 |
+| 스페이스 정보 | `getConfluenceSpaces` | `executeRead(name="getConfluenceSpace", inputs={spaceIdOrKey})` · 목록은 `listConfluenceSpaces` |
+| 모르는 작업 | — | `discover(query="…")` 로 이름을 찾고 `executeRead`/`executeWrite` 로 부른다. 이름을 짐작해 부르지 않는다 |
+
+- **응답 모양**: 버전은 `metadata.version.number`, 스페이스 지침 여부는 `metadata.hasSpaceInstructions`. 이 값이 `false` 면 쓰기 전에 `getConfluenceSpace` 를 부르지 않아도 된다(mobaseasec4 는 `false` — 2026-12-02 확인).
+- **초안 버전 번호는 발행 버전과 다르다.** 그래서 "응답 version 이 +1 인가" 비교는 하지 않는다. 대신 응답이 성공인지, 새 `snapshotToken` 이 왔는지 확인한다.
+- **`showConfluenceEditor`** 는 도구 설명이 권하더라도 부르지 않는다. 사용자가 편집 화면을 원할 때만 부른다.
+- **부분 수정 기능(`edits`)이 생겼다.** `updateConfluenceContent` 에 `body` 대신 `edits`(replaceNode·insertNodeAfter 등, `data-local-id` 기준)를 줄 수 있다. 아직 실측하지 않았다(2026-12-02). 기본은 계속 **전체 본문 교체**다. 써 보고 결과를 이 절에 적는다.
+- **무인 실행(`run.cmd`)의 허용 목록**도 새 이름으로 적어야 한다. 옛 이름이 남아 있으면 Confluence 호출이 전부 자동 거부된다. 그래도 종료 코드는 0 으로 끝난다(ecody-ecm-monitor 2026-12-02 실측).
+- 🔴 **2026-12-02 재연결 뒤 접근되는 사이트는 `mobaseasec` 하나뿐이다.** `getAccessibleAtlassianResources` 결과에 개인 `ljindong.atlassian.net` 이 없다. 개인 TECH 스페이스에 쓰려면, 사용자가 커넥터 승인 화면에서 개인 사이트도 다시 허용해야 한다. 그 전에는 개인 사이트 요청을 받으면 "커넥터에 개인 사이트가 연결돼 있지 않다"고 알리고 멈춘다.
 
 ---
 
@@ -13,23 +36,23 @@ Atlassian MCP(`createConfluencePage` / `updateConfluencePage` / `getConfluencePa
 | **mobaseasec.atlassian.net** | **사내** Confluence | ⭐ **기본값** — 별도 언급 없으면 여기에 발행 |
 | **ljindong.atlassian.net** (TECH 스페이스) | **개인** Confluence | 사용자가 지정할 때만: "개인 위키에", "TECH 스페이스에", "내 컨플루언스에" |
 
-- 작업 시작 시 `getAccessibleAtlassianResources`로 대상 인스턴스의 cloudId를 확인해 사용한다.
+- 작업 시작 시 `getAccessibleAtlassianResources`로 대상 인스턴스가 목록에 있는지 확인한다. cloudId 자리에는 호스트명(`mobaseasec.atlassian.net`)을 그대로 넣어도 된다. 목록에 없는 사이트는 쓸 수 없다(§0 마지막 줄).
 - **스페이스·부모 페이지는 매번 확인**한다 — 특히 사내(mobaseasec)는 스페이스가 여럿이므로 어느 스페이스/부모 밑에 둘지 가정하지 않는다. 개인은 TECH 스페이스가 기본.
 - mobaseasec **신규 프로젝트 페이지 세트 개설**은 본 스킬이 아니라 `confluence-project-page` 스킬 담당 — 본 스킬은 기술 문서·일반 페이지 작성.
-- MCP는 **부분 수정을 지원하지 않는다** — `updateConfluencePage`의 `body`는 페이지 전체 본문. 일부만 보내면 나머지가 사라진다.
+- `updateConfluenceContent`의 `body`는 페이지 전체 본문이다. 일부만 보내면 나머지가 사라진다(`edits` 부분 수정은 §0 — 미실측).
 - MCP에는 **첨부파일 업로드 도구가 없다** (`attachmentId`는 기존 첨부 참조용).
 
 ## 2. contentFormat 선택 ⭐⭐⭐ (가장 먼저 정할 것)
 
 ```
-enum: markdown / adf / html
+body.format: markdown / html   (2026-12 커넥터부터 adf 는 없다)
+읽기는 getConfluenceContent 의 content_format, 쓰기는 body.format
 
-[신규 페이지 — createConfluencePage]
+[신규 페이지 — createConfluenceContent(contentType="page")]
   ⭕ "markdown"  ← 표 없는 페이지 기본값. GFM으로 작성하면 서버가 ADF 변환
   ⭐ "html"      ← 표가 포함된 페이지는 이것 — 셀 data-colwidth + 표
                    data-display-mode="fixed"로 컬럼 폭 배분 (formatting-cheatsheet §2.2)
-  ❌ "adf"       ← JSON 노드 트리, 손으로 작성 비현실적
-  ❌ 생략        ← default가 ADF로 해석돼 파싱 실패 가능
+  ❌ 생략        ← body 는 생략할 수 없다
 
 [첨부(SVG·이미지) 있는 페이지 수정 — get → update]
   ⭐ "html"      ← 반드시. storage XHTML을 받아 첨부 참조 보존 (§4.3)
@@ -65,7 +88,7 @@ enum: markdown / adf / html
 1. 대표 페이지 ID 확인 + 기존 하위 트리 조회 (중복 주제 페이지 확인 ⭐)
    → 중복이면 신규 생성 대신 §4 수정 워크플로우 전환을 제안
 2. 제목 + 다룰 범위 제시 → 승인
-3. 동일 spaceId, parentId=대표 ID로 createConfluencePage
+3. createConfluenceContent(contentType="page", parent={spaceId, parentContentId: 대표 ID})
 ```
 
 ### 3.3 기존 트리 확장/보강 (신설)
@@ -73,7 +96,7 @@ enum: markdown / adf / html
 "기존 ○○ 가이드에 최신 내용 보강해줘" 류 요청:
 
 ```
-1. 대표 페이지와 하위 트리 전체를 조회 (search / getConfluencePage)
+1. 대표 페이지와 하위 트리 전체를 조회 (executeRead getConfluenceContentDescendants / getConfluenceContent)
    → 어떤 페이지가 이미 있는지 목록화. 조회 없이 작성 시작 금지 (중복 생성 위험)
 2. 요청 내용을 [기존 페이지 수정 대상]과 [신규 페이지 대상]으로 분류해 사용자에게 제시
 3. 승인 후: 신규는 §3.2, 수정은 §4 워크플로우로 각각 진행
@@ -90,12 +113,12 @@ enum: markdown / adf / html
 
 ```
 1. 변경안 제시 → 명시적 허락 ("네", "진행" 등 명확 신호. 모호하면 재확인)
-2. 허락 직후 getConfluencePage로 최신 본문 fetch
-   → 첨부 있으면 contentFormat: "html" (§4.3), 없으면 markdown 가능
-   → version 번호 확인: 기억한 값과 다르면 사용자 직접 편집 있었음 → 보존 대상 파악
+2. 허락 직후 getConfluenceContent(detail="full", draft=true)로 최신 본문 fetch
+   → 첨부 있으면 content_format: "html" (§4.3), 없으면 markdown 가능
+   → snapshotToken 을 기억한다. 기억해 둔 본문과 다르면 사용자 직접 편집이 있었음 → 보존 대상 파악
 3. fetch한 본문 위에서 필요한 부분만 교체 (사용자 편집·첨부 참조 그대로 유지)
-4. 수정한 전체 본문을 update의 body로 전송 (fetch 형식과 동일 형식)
-5. versionMessage에 "[구체 위치] 수정" 명시 → 응답 version이 이전 +1인지 확인 → 사용자 보고
+4. 수정한 전체 본문을 updateConfluenceContent 의 body 로, 2번의 snapshotToken 과 함께 전송 (fetch 형식과 동일 형식)
+5. versionMessage에 "[구체 위치] 수정" 명시 → 응답이 성공인지 확인(snapshot_stale 이면 2번부터 다시) → 사용자 보고
 ```
 
 변경 규모별로 달라지는 것은 3단계 교체 범위뿐: 한 줄/한 표(패턴 A), 섹션 재작성(패턴 B), 전면 개편(패턴 C — 이 경우도 허락+fetch는 동일 수행).
@@ -129,7 +152,7 @@ enum: markdown / adf / html
 | markdown fetch → markdown send | ❌ `<figure>`가 `![](blob:...)`로 깨져 들어오고 send 시 참조 소실 → 이미지 사라짐 |
 | **html fetch → html send** | ⭐ `<figure>` 그대로 유지 → 첨부 보존 |
 
-절차 (5단계의 구체화): ② `getConfluencePage(contentFormat: "html")` → ③ XHTML 위에서 **텍스트만** 교체 — `<figure>...<div data-type="media" data-id=... data-collection=...>` 블록은 한 글자도 손대지 않음 → ④ `updateConfluencePage(contentFormat: "html", body: 전체 XHTML)`.
+절차 (5단계의 구체화): ② `getConfluenceContent(content_format: "html", detail: "full", draft: true)` → ③ XHTML 위에서 **텍스트만** 교체 — `<figure>...<div data-type="media" data-id=... data-collection=...>` 블록은 한 글자도 손대지 않음 → ④ `updateConfluenceContent(body: {format: "html", value: 전체 XHTML}, snapshotToken)`.
 
 > 💡 **첨부가 이미 사라진 경우 복구**: 과거 markdown 왕복 사고로 참조가 사라졌어도 첨부 파일 자체는 attachments 패널에 남아 있다. 사용자가 편집 모드에서 재삽입하거나, Claude가 html fetch 후 해당 `data-id`로 `<figure>` 블록을 다시 끼워 넣으면 복구된다.
 

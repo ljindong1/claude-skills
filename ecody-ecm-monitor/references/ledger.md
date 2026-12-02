@@ -15,7 +15,7 @@
 | UM | `eCoDY 원장 - R44 User Manual (UM)` | UM |
 | 기타 | `eCoDY 원장 - 기타 (C Studio · FoD · m.Security · Tool Chain)` | CSTUDIO · ToU · OTHER · MISC |
 
-원장 페이지가 없으면(M2 4-2) 그 그룹에 반영할 행이 생긴 실행에서 `createConfluencePage`로 만든다(§3 골격). 반영할 행이 없는 그룹의 빈 원장은 미리 만들지 않는다.
+원장 페이지가 없으면(M2 4-2) 그 그룹에 반영할 행이 생긴 실행에서 `createConfluenceContent(contentType="page", parent={spaceId:"43843599", parentContentId:"330366991"})`로 만든다(§3 골격). 반영할 행이 없는 그룹의 빈 원장은 미리 만들지 않는다.
 
 ## 2. 행 = 문서
 
@@ -69,12 +69,12 @@
 
 ## 5. 절차 (그룹마다)
 
-1. 원장 id가 없으면 §3 골격으로 생성하고 그 id·html을 쓴다. 있으면 `getConfluencePage(contentFormat="html")`.
+1. 원장 id가 없으면 §3 골격으로 생성하고 그 id·html을 쓴다. 있으면 `getConfluenceContent(content_format="html", detail="full", draft=true)` 로 읽고 `snapshotToken` 을 기억한다.
 2. 이번 rows(그룹 해당분 + 합칠 첨부·댓글)를 pageId별로 묶는다.
 3. 각 pageId: html에서 `pageId=<id>"` 를 포함한 `<tr>`을 찾는다 → 있으면 §4 갱신, 없으면 새 행 목록에 넣는다.
 4. 새 행을 No 내림차순으로 tbody 맨 앞에 넣는다(최신이 가장 위, §4 규칙).
 5. **검산**: 갱신 후 행 수 = 갱신 전 행 수 + 새 행 수. 표 안 pageId 링크가 중복되지 않는다. 틀리면 3번부터 다시 한다.
-6. `updateConfluencePage(contentFormat="html", versionMessage="[ecody-ecm-monitor] 09-16 원장 반영: 새 행 N · 갱신 M")`. 공통 규칙은 `confluence-updates.md` §0.
+6. `updateConfluenceContent(body={format:"html", value:…}, snapshotToken, versionMessage="[ecody-ecm-monitor] 09-16 원장 반영: 새 행 N · 갱신 M")`. 공통 규칙은 `confluence-updates.md` §0.
 7. 두 번 실패하면 이 그룹을 `ECM-LEDGER-PENDING` 목록에 넣고 다음 그룹으로 넘어간다.
 
 모든 그룹이 끝나면: PENDING이 있으면 당일 기록 페이지 푸터의 `ECM-WINDOW-START-UTC` 줄 앞에 `<p><em>ECM-LEDGER-PENDING: SAG, IM</em></p>`를 넣는다(이미 있으면 목록을 교체). 모두 성공했고 그 줄이 있었다면 그 줄을 지운다.

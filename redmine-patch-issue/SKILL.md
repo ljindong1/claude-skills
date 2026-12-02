@@ -69,7 +69,7 @@ Redmine(`ccm.mobaseelec.com:8080`)은 **사내망 전용**이다. Confluence 는
 | --- | --- |
 | Redmine 통신 | `../redmine-issue/scripts/redmine.py` — 다시 만들지 않는다 |
 | **필드 확인** | `scripts/form_fields.py` — 등록 폼의 **필수 표시와 허용값 전체**를 그 자리에서 읽는다 (§4) |
-| Confluence 읽기 | `getConfluencePage` (`contentFormat: markdown`) |
+| Confluence 읽기 | `getConfluenceContent` (`content_format: markdown`, **`detail: full`**) — 2026-12-02 이름 변경, 대응표는 `confluence-writing` `confluence-ops.md` §0 |
 | 환경변수 | `REDMINE_URL` · `REDMINE_API_KEY` |
 
 **본문 서식은 Markdown(CommonMark) 이다.** 2026-11-09 확인 — 등록 폼의 서식기가 `common_mark` 이고, `## 1. 목적` 이 `<h2>` 로 렌더된다. Textile 표 문법을 쓰지 않는다. 확인이 필요하면 `scripts/form_fields.py` 가 함께 출력한다.
@@ -150,7 +150,7 @@ python -I scripts/form_fields.py <같은 프로젝트·같은 추적의 기존 �
 ### S1. 페이지 읽기 — 대표 + 부록 **전부**
 
 ```
-getConfluencePage(pageId=<대표>, contentFormat="markdown")
+getConfluenceContent(cloudId="mobaseasec.atlassian.net", content_id=<대표>, content_format="markdown", detail="full")
 ```
 
 페이지는 **대표 1 장 + 부록 여러 장** 구조다. ⭐ **대표만 읽으면 변경 상세가 통째로 빠진다** — 그것이 부록에 있다.

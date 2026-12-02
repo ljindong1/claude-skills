@@ -1,8 +1,8 @@
 # storage XHTML → MCP HTML 변환
 
-브라우저로 읽은 본문은 **storage 포맷**이다. `createConfluencePage`/`updateConfluencePage`가 받는 것은 **MCP HTML**이다. 둘은 다른 형식이며, storage 태그(`<ac:...>`)를 그대로 보내면 거부되거나 텍스트로 노출된다.
+브라우저로 읽은 본문은 **storage 포맷**이다. `createConfluenceContent`/`updateConfluenceContent`가 받는 것(`body.format: "html"`)은 **MCP HTML**이다. 둘은 다른 형식이며, storage 태그(`<ac:...>`)를 그대로 보내면 거부되거나 텍스트로 노출된다.
 
-MCP로 `contentFormat: "html"`로 읽었다면 이미 MCP HTML이므로 이 변환은 대부분 불필요하다 (첨부·링크 처리만 §6, §7 참조).
+MCP로 `content_format: "html"`로 읽었다면 이미 MCP HTML이므로 이 변환은 대부분 불필요하다 (첨부·링크 처리만 §6, §7 참조).
 
 ## 1. 대응표
 
@@ -86,7 +86,7 @@ MCP HTML은 ADF로 변환되므로 중첩 제약을 지킨다. 어기면 오류�
 
 ## 8. 발행 후 확인
 
-첫 페이지만 발행 직후 `getConfluencePage(contentFormat: "html")`로 되읽어 확인한다.
+첫 페이지만 발행 직후 `getConfluenceContent(content_format: "html", detail: "full")`로 되읽어 확인한다.
 
 - `**` 같은 마크다운 기호가 텍스트로 노출되지 않았는지
 - 표 폭(`data-colwidth`)이 반영됐는지

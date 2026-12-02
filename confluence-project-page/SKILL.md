@@ -95,8 +95,13 @@ mobaseasec Confluence 의 **내부 프로젝트** 영역에 신규 프로젝트�
 > 자리에 그대로 넣어도 동작하는 경우가 있다.)
 
 필요한 MCP 도구는 deferred 상태일 수 있다. 호출 전 `tool_search` 로 로드한다:
-`Atlassian:createConfluencePage`, `Atlassian:getConfluencePage`,
-`Atlassian:getAccessibleAtlassianResources`, `Atlassian:getConfluencePageDescendants`.
+`createConfluenceContent`, `getConfluenceContent`, `updateConfluenceContent`,
+`getAccessibleAtlassianResources`, `executeRead`, `executeWrite` (전체 이름은 `mcp__claude_ai_Atlassian_MCP__…`).
+
+> ⭐ **도구 이름이 2026-12-02 에 바뀌었다.** `createConfluencePage`·`getConfluencePage`·`updateConfluencePage`·
+> `getConfluencePageDescendants` 는 없다. 대응표와 새 호출 방법은 `confluence-writing` 스킬의
+> `references/confluence-ops.md` §0 이 정본이다. 하위 목록은 `executeRead(name="getConfluenceContentDescendants")`,
+> 읽기는 `detail="full"` 을 꼭 주고, 고치려고 읽을 때는 `draft=true` 로 받은 `snapshotToken` 을 update 에 넘긴다.
 
 ---
 
@@ -131,7 +136,7 @@ mobaseasec Confluence 의 **내부 프로젝트** 영역에 신규 프로젝트�
 > "이 프로젝트 페이지를 어느 페이지 하위에 만들까요? (기본: `내부 프로젝트`, pageId 249200664)"
 
 사용자가 다른 페이지를 지정하면 그 pageId 를 쓴다. 페이지 제목만 알고 pageId 를 모르면
-`Atlassian:getConfluencePageDescendants` 나 `Atlassian:search` 로 찾는다.
+`executeRead(name="getConfluenceContentDescendants", inputs={contentId:<부모>, depth:1})` 나 `searchConfluence` 로 찾는다.
 
 ### Step 3 — 메인 페이지 본문 빌드
 
@@ -162,15 +167,14 @@ mobaseasec Confluence 의 **내부 프로젝트** 영역에 신규 프로젝트�
 
 ### Step 4 — 메인 페이지 생성
 
-`Atlassian:createConfluencePage` 를 호출한다 (파라미터명은 `tool_search` 로 확인). 일반적으로:
+`createConfluenceContent` 를 호출한다:
 
 ```
-cloudId:        37df4bda-5774-4df5-b131-5e67ab03a156
-spaceId:        43843599
-parentId:       {Step 2 에서 확정한 부모 pageId}
-title:          {프로젝트명}
-body:           {Step 3 에서 완성한 HTML}
-contentFormat:  html
+cloudId:      37df4bda-5774-4df5-b131-5e67ab03a156
+contentType:  page          ← 꼭 준다. 빼면 live_doc 를 권하는 도구다
+parent:       {spaceId: "43843599", parentContentId: "{Step 2 에서 확정한 부모 pageId}"}
+title:        {프로젝트명}
+body:         {format: "html", value: "{Step 3 에서 완성한 HTML}"}
 ```
 
 응답에서 생성된 메인 페이지의 `id` 를 확보한다 → 자식 페이지의 parentId 로 쓴다.
@@ -180,9 +184,11 @@ contentFormat:  html
 메인 프로젝트 페이지(개요가 있는 페이지)에는 **`내부프로젝트`** 레이블을 붙인다. 레이블은
 페이지 본문이 아니라 메타데이터라 `body` 로는 넣을 수 없고, 전용 도구나 REST 가 필요하다.
 
-1. 먼저 `tool_search` 로 Confluence **레이블 추가 도구**(예: content label / add label) 가 이번
-   세션에 있는지 확인한다. 있으면 그 도구로 pageId(=Step 4 의 메인 페이지 id)에 `내부프로젝트` 를 추가.
-2. 레이블 도구가 없으면(현재 기본 Atlassian MCP 에는 없음) **자동 추가가 불가**하다. 이때는
+1. 2026-12 커넥터에는 레이블 추가 작업이 있다: `executeWrite(name="addLabelsToConfluenceContent",
+   cloudId, inputs={contentId: <Step 4 의 메인 페이지 id>, labels: [{name: "내부프로젝트"}]})`.
+   아직 실측하지 않았다(2026-12-02). 실행 뒤 페이지에 레이블이 실제로 붙었는지 확인하고, 결과를 이 줄에 적는다.
+   (옛 커넥터는 `updateConfluencePage` 의 `labels` 를 받는 척하고 버렸다 — 2026-11-06 실측)
+2. 위 작업이 실패하거나 목록에 없으면 **자동 추가가 불가**하다. 이때는
    사용자에게 수동 추가를 안내한다: 페이지 하단 레이블 아이콘 또는 `•••` → "레이블 추가" →
    `내부프로젝트` 입력. (REST `/wiki/rest/api/content/{id}/label` 엔드포인트 자체는 닿지만,
    인증 토큰을 MCP 가 쥐고 있어 bash 에서는 401/403 이라 직접 호출 불가.)
@@ -206,14 +212,13 @@ contentFormat:  html
    ```
    - 시드 1행을 넣기로 했으면 그 행을, 빈 표면 `{{ROWS}}` 를 빈 문자열로 치환한다.
    - 값은 Step 3 과 동일하게 HTML 이스케이프.
-3. `createConfluencePage` 호출:
+3. `createConfluenceContent` 호출:
    ```
-   cloudId:        37df4bda-5774-4df5-b131-5e67ab03a156
-   spaceId:        43843599
-   parentId:       {Step 4 에서 받은 메인 페이지 id}
-   title:          {프로젝트명} 진행현황
-   body:           {완성한 HTML}
-   contentFormat:  html
+   cloudId:      37df4bda-5774-4df5-b131-5e67ab03a156
+   contentType:  page
+   parent:       {spaceId: "43843599", parentContentId: "{Step 4 에서 받은 메인 페이지 id}"}
+   title:        {프로젝트명} 진행현황
+   body:         {format: "html", value: "{완성한 HTML}"}
    ```
 
 ### Step 6 — 결과 보고
@@ -232,11 +237,11 @@ contentFormat:  html
 ### 공통 워크플로우 (부분 수정 미지원 → fetch 먼저)
 
 1. **대상 페이지 확정**: 사용자가 URL·제목·pageId 중 무엇을 주든 pageId 로 확정한다. 제목만 주면
-   `Atlassian:search` 또는 부모의 `getConfluencePageDescendants` 로 찾는다.
-2. **현재 본문 fetch (필수)**: `getConfluencePage(cloudId, pageId, contentFormat="html")`.
+   `searchConfluence` 또는 부모에 대한 `executeRead(name="getConfluenceContentDescendants")` 로 찾는다.
+2. **현재 본문 fetch (필수)**: `getConfluenceContent(cloudId, content_id=pageId, content_format="html", detail="full", draft=true)`. 응답의 `snapshotToken` 을 5번에서 쓴다.
    ⚠️ MCP 의 update 는 **본문 전체 교체**다(부분 수정 없음). 반드시 현재 HTML 을 받아 그 위에서
    고친다. fetch 를 생략하고 일부만 보내면 기존 표·매크로·다른 내용이 전부 사라진다.
-   - `getConfluencePage(html)` 는 편집용 HTML 방언(`<table data-width>`, `data-colwidth`,
+   - `getConfluenceContent(html)` 는 편집용 HTML 방언(`<table data-width>`, `data-colwidth`,
      `data-type="extension"` 등)으로 돌려준다 — 이게 update 가 받는 형식과 같아 그대로 왕복된다.
 3. **페이지 유형 판단**:
    - 번호/날짜/진행 현황/비고 4열 표 → **진행현황 페이지** (아래 규칙)
@@ -244,7 +249,7 @@ contentFormat:  html
    - 그 외 → 본문 맥락에 맞춰 자연스럽게 통합
 4. **내용 정리**: 사용자가 준 거친 메모를 그 페이지 문체·셀 구조에 맞게 **핵심만 한두 문장으로**
    깔끔히 다듬는다(구어체·군더더기 제거). 값은 HTML 이스케이프(`&·<·>`).
-5. **전체 본문 update**: `updateConfluencePage(cloudId, pageId, contentFormat="html", body=수정본 전체)`.
+5. **전체 본문 update**: `updateConfluenceContent(cloudId, contentId=pageId, body={format:"html", value:수정본 전체}, snapshotToken)`. `draft` 는 넣지 않는다(넣으면 발행되지 않는다). `snapshot_stale` 이면 2번부터 다시 한다.
    매크로 블록과 `data-parameters`(특히 roadmap source/hash)는 절대 손대지 않는다.
 
 ### 진행현황 페이지에 일정/진행 추가 — ⭐ 최신이 항상 맨 위
@@ -273,7 +278,7 @@ contentFormat:  html
   매크로는 그대로 둔다. (예: 진행 상태 `검토/협의 중` → `진행 중`, 과제 종료일 채우기 등)
 - 참여 인원 변경은 `■ 과제 참여 인원 구성` 아래 `<ul>` 의 `<li><p>이름</p></li>` 를 추가/삭제.
 - details / children / roadmap 매크로 div 와 그 `data-parameters` 는 **건드리지 않는다**.
-- 수정 후 `getConfluencePage(html)` 로 다시 읽어 매크로 4종이 살아있는지 확인하면 안전하다.
+- 수정 후 `getConfluenceContent(content_format="html", detail="full")` 로 다시 읽어 매크로 4종이 살아있는지 확인하면 안전하다.
 
 ---
 
@@ -296,6 +301,6 @@ contentFormat:  html
 - **매크로 data-parameters 통째 보존.** 특히 roadmap 의 `source`/`hash` 는 건드리지 않는다.
 - **HTML 이스케이프 누락 주의.** 개요/진행현황 값에 `&·<·>` 가 있으면 반드시 엔티티로 변환.
 - **이미 같은 이름의 프로젝트 페이지가 있는지** 먼저 확인하면 중복 생성을 피할 수 있다
-  (`Atlassian:getConfluencePageDescendants` 로 부모의 자식 목록 확인).
-- 생성 결과가 깨져 보이면 `getConfluencePage(contentFormat="html")` 로 다시 읽어 어떤 매크로가
+  (`executeRead(name="getConfluenceContentDescendants")` 로 부모의 자식 목록 확인).
+- 생성 결과가 깨져 보이면 `getConfluenceContent(content_format="html", detail="full")` 로 다시 읽어 어떤 매크로가
   유실됐는지 진단하고, 해당 매크로 블록만 템플릿과 대조한다.

@@ -312,7 +312,7 @@ HAE 표준값 : <IM·배포본·CPINFO 가 정한 값>                     ← <
 
 ### 1.0-A 매크로 마크업 — **짓지 말고 복제한다** (2026-11-06 개정)
 
-마크업을 손으로 쓰지 않는다. **표본을 `getConfluencePage(cloudId="mobaseasec.atlassian.net", pageId=<표본 id>, contentFormat="html")`
+마크업을 손으로 쓰지 않는다. **표본을 `getConfluenceContent(cloudId="mobaseasec.atlassian.net", content_id=<표본 id>, content_format="html", detail="full")`
 로 읽어 그 골격을 그대로 쓰고 태그 사이의 글자만** 바꾼다.
 
 ⭐ **표본도 대표 1장 + 부록 4장이다** (2026-11-07 2차 개정). 만들 장에 해당하는 표본을 읽는다.
@@ -329,7 +329,7 @@ HAE 표준값 : <IM·배포본·CPINFO 가 정한 값>                     ← <
 **복제 후 지운다.** 푸터 마커의 `<티켓키>`·`<대표 pageId>` 는 자리표시다 — 실제 값으로 바꾼다.
 
 표본은 전역 템플릿 **"모빌진 패치 티켓 정리"** 에서 나온 것이고, 템플릿은 MCP 로 읽을 수 없다
-(`searchConfluenceUsingCql` 의 `type` 목록에 `template` 이 없다 — 서버가 직접 답했다).
+(옛 `searchConfluenceUsingCql` 의 `type` 목록에 `template` 이 없다 — 서버가 직접 답했다. 2026-12 커넥터에는 `listConfluenceTemplates`·`getConfluenceTemplate` 작업이 생겼으나 아직 재 보지 않았다 — 표본 방식은 그대로 둔다).
 표본이 바뀌면 그대로 따라간다. **이 문서에 골격을 베껴 적어 두지 않는다** — 베껴 두면 반드시 어긋난다.
 
 🔴 **표본을 못 읽으면 만들지 않는다** (2026-11-07 개정). 비상용 사본 `references/page-skeleton.html` 을
@@ -357,7 +357,7 @@ HAE 표준값 : <IM·배포본·CPINFO 가 정한 값>                     ← <
 >
 > JSON 이스케이프를 한 군데라도 빠뜨리면 파라미터가 **통째로 버려지고** 매크로가 "Corrupted content" 로 깨진다(실측).
 > 가장 안전한 꼴은 **홑따옴표 속성 + 민낯 JSON** 이다 — `data-parameters='{"macroParams":{},"macroMetadata":{...}}'`.
-> 발행 뒤 `getConfluencePage` 로 한 번 읽어 `__confluenceADFMigrationUnsupportedContentInternalExtension__` 가 **없는지** 확인한다.
+> 발행 뒤 `getConfluenceContent(content_format="html", detail="full")` 로 한 번 읽어 `__confluenceADFMigrationUnsupportedContentInternalExtension__` 가 **없는지** 확인한다.
 
 > 📌 **라벨은 다루지 않는다** (사용자 방침 2026-11-07).
 >

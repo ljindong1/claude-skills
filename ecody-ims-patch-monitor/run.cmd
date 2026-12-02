@@ -93,15 +93,20 @@ REM   the skill cannot read its own references/page-format.md and the
 REM   ecody-search scripts it calls. Both the repo path and the junction
 REM   path are given because the skill may resolve to either.
 REM
-REM createConfluencePage is required: new patch tickets get a new page, and
+REM createConfluenceContent is required: new patch tickets get a new page, and
 REM every run writes one daily record page that carries the window marker.
-REM searchConfluenceUsingCql finds the window marker in one call instead of
+REM searchConfluence (CQL) finds the window marker in one call instead of
 REM opening candidate pages one by one.
+REM Atlassian tool names follow the connector re-added on 2026-12 (V2):
+REM mcp__claude_ai_Atlassian_MCP__*. The old names (mcp__claude_ai_Atlassian__
+REM getConfluencePage etc.) no longer exist; an allow list with old names
+REM silently denies every Confluence call. executeRead runs the page-tree
+REM listing (getConfluenceContentDescendants) and getContentFormatGuide.
 claude -p "/ecody-ims-patch-monitor" ^
   --permission-mode acceptEdits ^
   --add-dir "%SKILLS_ROOT%" ^
   --add-dir "%USERPROFILE%\.claude\skills" ^
-  --allowedTools "Bash(python *),PowerShell(python *),Read,Write,Glob,Grep,ToolSearch,mcp__claude_ai_Atlassian__getConfluencePageDescendants,mcp__claude_ai_Atlassian__getConfluencePage,mcp__claude_ai_Atlassian__searchConfluenceUsingCql,mcp__claude_ai_Atlassian__createConfluencePage,mcp__claude_ai_Atlassian__updateConfluencePage,mcp__claude_ai_Atlassian__getContentFormatGuide" ^
+  --allowedTools "Bash(python *),PowerShell(python *),Read,Write,Glob,Grep,ToolSearch,mcp__claude_ai_Atlassian_MCP__getConfluenceContent,mcp__claude_ai_Atlassian_MCP__createConfluenceContent,mcp__claude_ai_Atlassian_MCP__updateConfluenceContent,mcp__claude_ai_Atlassian_MCP__searchConfluence,mcp__claude_ai_Atlassian_MCP__executeRead,mcp__claude_ai_Atlassian_MCP__discover" ^
   --permission-prompts none ^
   --output-format json >> "%LOG%" 2>&1
 

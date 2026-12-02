@@ -59,7 +59,7 @@ Go to Line... Ctrl+P Go to File...
 
 사용자가 미리 껍데기 페이지를 만들어두고 URL을 주는 경우가 흔하다.
 
-**대응**: 비어 있어도 **create가 아니라 update**다. 별도 허락을 받고, update 직전에 `getConfluencePage`로 최신 본문·version을 확인한다. version이 예상과 다르면 사용자가 직접 편집한 것이므로 보존 대상을 파악한다.
+**대응**: 비어 있어도 **create가 아니라 update**다. 별도 허락을 받고, update 직전에 `getConfluenceContent(detail: "full", draft: true)`로 최신 본문과 `snapshotToken`을 받는다. 본문이 예상과 다르면 사용자가 직접 편집한 것이므로 보존 대상을 파악한다.
 
 ## 8. 트리가 예상보다 큼
 
@@ -119,7 +119,7 @@ Confluence는 **스페이스 전체** 제목 고유다. 다른 트리의 동명 
 
 ## 18. 소스가 폴더인데 descendants 404
 
-`getConfluencePageDescendants`는 페이지 전용. 폴더는 `searchConfluenceUsingCql`의 `parent = <folderId> AND type = page`로 직계를 얻고, 타겟에도 **같은 이름 폴더를 먼저 만든다**. 폴더를 빼먹었다면 폴더 생성 후 `PUT /rest/api/content/{id}/move/append/{folderId}`로 12개 페이지를 옮겨 복구했다(자식은 따라온다, ID 불변).
+옛 `getConfluencePageDescendants`는 페이지 전용이었다(새 `getConfluenceContentDescendants` 는 설명상 폴더도 받는다 — 2026-12-02 미실측). 안 되면 폴더는 `searchConfluence`의 `parent = <folderId> AND type = page`로 직계를 얻고, 타겟에도 **같은 이름 폴더를 먼저 만든다**. 폴더를 빼먹었다면 폴더 생성 후 `PUT /rest/api/content/{id}/move/append/{folderId}`로 12개 페이지를 옮겨 복구했다(자식은 따라온다, ID 불변).
 
 ## 19. 페이지 수를 잘못 셈
 

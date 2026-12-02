@@ -44,7 +44,26 @@ eCoDY ECM (330366991)                                   <- 부모. ECM-INDEX 안
 | 실행 파일 | `<스킬폴더>\run.cmd` (스킬 폴더에 두어 저장소로 형상관리된다) |
 | 작업 폴더 | `D:\Ljindong\automation\ecody-ecm-monitor` — 로그 `logs\run-YYYY-MM.log` |
 | 실행 점검 | 별도 작업 `예약 실행 점검` 이 평일 10:00 에 로그를 읽어 돌았는지 확인한다 - 안 돌았거나 실패면 보고서를 띄운다 |
-| 호출 | `claude -p "/ecody-ecm-monitor"` · `--permission-mode acceptEdits` · `--permission-prompts none` · allowedTools 는 python 실행·Read/Write·Atlassian MCP 5종 |
+| 호출 | `claude -p "/ecody-ecm-monitor"` · `--permission-mode acceptEdits` · `--permission-prompts none` · allowedTools 는 python 실행·Read/Write·Atlassian MCP 6종(아래 표) |
+
+### Atlassian MCP 도구 이름 (2026-12-02 기준)
+
+사용자가 Atlassian 커넥터를 V2 로 다시 연결하면서(2026-12-01~02) 도구 이름과 호출 방법이 바뀌었다. **옛 이름은 더 이상 없다.** `run.cmd` 허용 목록에 옛 이름이 남아 있으면 무인 실행에서는 Confluence 호출이 전부 자동 거부된다. 그러면 실패 페이지조차 못 만들고 "Nothing was published to Confluence" 로 끝나는데, 종료 코드는 0 이다(2026-12-02 실측).
+
+| 하는 일 | 옛 이름 (없음) | 지금 쓰는 것 |
+| --- | --- | --- |
+| 하위 페이지 목록 | `getConfluencePageDescendants(pageId, depth)` | `executeRead(name="getConfluenceContentDescendants", cloudId, inputs={contentId, depth:1, limit:250})` |
+| 페이지 읽기 | `getConfluencePage(pageId, contentFormat)` | `getConfluenceContent(cloudId, content_id, content_format, detail="full")` — **`detail="full"` 을 빼면 본문 없이 요약만 온다** |
+| 수정용으로 읽기 | 위와 같음 | `getConfluenceContent(…, content_format="html", detail="full", draft=true)` → 응답의 `snapshotToken`(예 `d1:12`)을 기억한다 |
+| 페이지 만들기 | `createConfluencePage(spaceId, parentId, title, contentFormat, body)` | `createConfluenceContent(cloudId, contentType="page", parent={spaceId:"43843599", parentContentId:"…"}, title, body={format:"html", value:…})` — **`contentType="page"` 를 꼭 준다**(기본 권장이 live_doc 이다) |
+| 페이지 고치기 | `updateConfluencePage(pageId, contentFormat, body, versionMessage)` | `updateConfluenceContent(cloudId, contentId, body={format:"html", value:…}, snapshotToken, versionMessage, title?)` — `draft` 는 넣지 않는다(넣으면 초안만 저장되고 발행되지 않는다) |
+| 형식 안내 | `getContentFormatGuide(toolName)` | `executeRead(name="getContentFormatGuide", inputs={toolName:"createConfluencePage"})` · `updateConfluencePage` 도 같은 방식. 이 이름은 그대로다 |
+| CQL 검색 | `searchConfluenceUsingCql` | `searchConfluence(cloudId, cql)` |
+
+- 이 스페이스는 `hasSpaceInstructions=false` 다(2026-12-02 확인). 그래서 쓰기 전에 `getConfluenceSpace` 를 부르지 않는다.
+- `showConfluenceEditor` 는 부르지 않는다. 무인 실행이고 여러 페이지를 고치는 작업이라 필요가 없다.
+- 응답의 버전은 `metadata.version.number` 에 있다.
+- 커넥터가 또 바뀌어 위 이름이 안 보이면, `discover` 로 같은 일을 하는 작업 이름을 찾는다(허용 목록에 있다). 그 뒤 `run.cmd` 와 이 표를 함께 고친다.
 
 `run.cmd` 는 ASCII·CRLF 로 유지한다(cmd.exe 가 ANSI 코드페이지로 읽어 한글·LF 에서 깨진다). 토큰은 작업 스케줄러가 넘겨주는 사용자 환경변수를 쓰고, 없으면 레지스트리에서 한 번 더 읽는다. 종료 코드가 0 이 아니면 로그에 남고 비프음이 난다 — 흔한 원인은 토큰 만료(2027-03), MCP OAuth 만료, 사내망 미연결이다.
 
@@ -63,7 +82,7 @@ eCoDY ECM (330366991)                                   <- 부모. ECM-INDEX 안
 - 생성: 묶음 `384761860` 아래 **날짜별 기록 페이지**(성공·실패 모두), 부모 `330366991` 아래 **없는 원장 페이지**(최초 1회). 날짜 페이지를 부모 바로 아래에 만들지 않는다.
 - 수정 허용 범위는 세 가지뿐이다: ① 그룹별 원장 페이지(행 추가·갱신), ② 부모 페이지의 `ECM-INDEX` 관리 영역, ③ 같은 날 이 스킬이 만든 당일 기록 페이지(추가 수집분 덧붙이기), ④ 이 스킬이 만든 `(수집 실패)` 페이지(복구 표시). 그 밖의 페이지는 읽기만 한다.
 - 묶음 페이지 `384761860` 의 **본문**은 사람이 쓴 안내문이다 — 읽기만 하고 고치지 않는다. 그 아래에 날짜 페이지를 **만드는** 것은 허용이고, 묶음 본문을 쓰는 것은 금지다.
-- 모든 수정은 **직전 `getConfluencePage(contentFormat="html")` → 필요한 부분만 바꿈 → 나머지는 받은 html 그대로 → `updateConfluencePage`** 순서를 지킨다. MCP는 본문 전체를 교체하므로, 받은 html을 건너뛰고 새로 쓰면 사람이 붙여 둔 내용·첨부가 사라진다.
+- 모든 수정은 **직전 `getConfluenceContent(content_format="html", detail="full", draft=true)` → 필요한 부분만 바꿈 → 나머지는 받은 html 그대로 → 받은 `snapshotToken` 으로 `updateConfluenceContent`** 순서를 지킨다. MCP는 본문 전체를 교체하므로, 받은 html을 건너뛰고 새로 쓰면 사람이 붙여 둔 내용·첨부가 사라진다.
 - 삭제·이동(`parentId` 변경)은 하지 않는다. 오래된 페이지 정리도 하지 않는다.
 
 ## 설계 원칙 — 왜 이렇게 하는가
@@ -116,7 +135,8 @@ python <스킬폴더>\scripts\ecm_monitor.py check
 
 - `ECM_CHECK OK … : <계정명>` 이면 M2 로 간다. 이 모드에서는 크롬 도구를 아예 로드하지 않는다.
 - `TOKEN_MISSING`·`HTTP 401` 이면 토큰이 없거나 만료다(현재 발급분 만료 2027-03 — `setx ECODY_ECM_TOKEN` 재등록). 무인 실행이므로 **되묻지 않고** 크롬 폴백을 시도한다.
-- `setx` 직후 세션이 환경변수를 못 읽으면 명령 앞에 붙인다: `$env:ECODY_ECM_TOKEN=[Environment]::GetEnvironmentVariable('ECODY_ECM_TOKEN','User');`
+- 🔴 **무인 회차에서는 토큰 주입 접두사를 쓰지 않는다 — 접두사 없이 바로 `check` 를 부른다.** `run.cmd` 가 토큰을 환경변수로 넘겨 준다. `$env:… = [Environment]::GetEnvironmentVariable(…)` 는 .NET 호출이라 무인 실행에서 자동 거부된다(2026-12-02 실측). 폴더 만들기(`mkdir`)를 python 과 한 줄로 묶는 것도 거부된다 — python 만 단독으로 부른다.
+- 사람이 있는 세션에서 `setx` 직후 변수가 안 잡힐 때**만** 명령 앞에 붙인다: `$env:ECODY_ECM_TOKEN=[Environment]::GetEnvironmentVariable('ECODY_ECM_TOKEN','User');`
 - 발급·등록 절차는 `ecody-search` 스킬의 `references/api-token.md` 가 정본이다(토큰은 두 스킬이 같은 환경변수를 쓴다).
 
 ### 크롬 폴백
@@ -136,14 +156,14 @@ python <스킬폴더>\scripts\ecm_monitor.py check
 ## M2. 구간 확정
 
 1. 목록을 **두 번** 받는다 — 날짜 페이지와 원장이 서로 다른 부모 아래에 있다.
-   - `getConfluencePageDescendants(cloudId="mobaseasec.atlassian.net", pageId="384761860", depth=1)` → **날짜별 기록 페이지** 목록(id·제목). 2~5번은 이 목록으로 본다.
-   - `getConfluencePageDescendants(cloudId="mobaseasec.atlassian.net", pageId="330366991", depth=1)` → **원장** 목록(4-2번용). 이 목록에는 묶음 페이지 `384761860` 자신도 들어 있다 — 원장이 아니니 건너뛴다.
+   - `executeRead(name="getConfluenceContentDescendants", cloudId="mobaseasec.atlassian.net", inputs={contentId:"384761860", depth:1, limit:250})` → **날짜별 기록 페이지** 목록(id·제목). 2~5번은 이 목록으로 본다. 응답에 `_links.next` 가 있으면 `cursor` 로 이어 받는다.
+   - `executeRead(name="getConfluenceContentDescendants", cloudId="mobaseasec.atlassian.net", inputs={contentId:"330366991", depth:1, limit:250})` → **원장** 목록(4-2번용). 이 목록에는 묶음 페이지 `384761860` 자신도 들어 있다 — 원장이 아니니 건너뛴다.
    - 부모 목록에 `eCoDY ECM 변경 모니터링 …` 제목이 섞여 있으면 **옮기지 않고**(이동 금지) 결과 보고에 "묶음 밖 날짜 페이지 N건 — 수동 이동 필요"로 적는다. 구간 판정은 묶음 목록만 쓰므로, 묶음 밖 페이지의 마커는 보지 않는다.
 2. 날짜 페이지 목록의 제목을 세 부류로 나눈다.
    - **성공 페이지**: `eCoDY ECM 변경 모니터링 YYYY-MM-DD (요일)` — `(수집 실패)` 없음
    - **미복구 실패 페이지**: `(수집 실패)`가 있고 `복구됨`이 없음 → M8 대상 목록으로 기억
    - **복구된 실패 페이지**: `(수집 실패 → 복구됨)` → 무시
-3. 성공 페이지 중 제목 날짜 최신 1건을 `getConfluencePage(contentFormat="markdown")`로 읽어 `ECM-WINDOW-END-UTC: <ISO>`를 정규식 `ECM-WINDOW-END-UTC:\s*(\S+)`로 뽑는다. 이 값이 `WINDOW_START`.
+3. 성공 페이지 중 제목 날짜 최신 1건을 `getConfluenceContent(content_format="markdown", detail="full")`로 읽어 `ECM-WINDOW-END-UTC: <ISO>`를 정규식 `ECM-WINDOW-END-UTC:\s*(\S+)`로 뽑는다. 이 값이 `WINDOW_START`.
 4. 그 최신 성공 페이지의 제목 날짜가 **오늘(KST)**이면 → **당일 재실행 모드**(M7-B). 페이지 id를 기억한다.
 4-1. 같은 최신 성공 페이지 푸터에 `ECM-LEDGER-PENDING: <그룹들>`이 있으면 → 직전 실행의 원장 반영이 덜 끝난 것이다. 그룹 목록을 기억해 M8에서 먼저 처리한다(`references/ledger.md` §5).
 4-2. **부모 목록**에서 제목이 `eCoDY 원장 - `으로 시작하는 페이지의 id를 그룹별로 기억한다(M8에서 사용). 없는 그룹은 M8에서 부모 `330366991` 아래에 만든다.
@@ -209,11 +229,11 @@ python <스킬폴더>\scripts\ecm_monitor.py read --start <WINDOW_START ISO UTC>
 
 ## M7. 발행
 
-먼저 `getContentFormatGuide(toolName="createConfluencePage")`와 `getContentFormatGuide(toolName="updateConfluencePage")`를 읽는다.
+먼저 `executeRead(name="getContentFormatGuide", inputs={toolName:"createConfluencePage"})`와 같은 방식의 `toolName:"updateConfluencePage"` 를 읽는다. 안내가 `reference` 로 이어 읽을 문서를 가리키면 그것도 한 건씩 읽는다.
 
 ### M7-A. 당일 페이지가 없을 때 — 신규 생성
 
-`createConfluencePage(cloudId="mobaseasec.atlassian.net", spaceId="43843599", parentId="384761860", title="eCoDY ECM 변경 모니터링 YYYY-MM-DD (요일)", contentFormat="html", body=…)`. **`parentId` 는 묶음 `384761860`** 이다 — 부모 `330366991` 을 넣으면 원장 사이에 날짜 페이지가 끼고, 다음 날 M2 가 묶음 목록에서 그 페이지를 못 찾아 구간 사슬이 끊긴다. 발행 후 `getConfluencePage`로 한 번 읽어 마커 줄과 표가 살아 있는지 확인한다.
+`createConfluenceContent(cloudId="mobaseasec.atlassian.net", contentType="page", parent={spaceId:"43843599", parentContentId:"384761860"}, title="eCoDY ECM 변경 모니터링 YYYY-MM-DD (요일)", body={format:"html", value:…})`. **`parentContentId` 는 묶음 `384761860`** 이다 — 부모 `330366991` 을 넣으면 원장 사이에 날짜 페이지가 끼고, 다음 날 M2 가 묶음 목록에서 그 페이지를 못 찾아 구간 사슬이 끊긴다. 발행 후 `getConfluenceContent(detail="full")`로 한 번 읽어 마커 줄과 표가 살아 있는지 확인한다.
 
 ### M7-B. 당일 페이지가 있을 때 — 추가 수집분 덧붙이기
 

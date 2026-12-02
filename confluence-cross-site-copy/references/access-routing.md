@@ -24,11 +24,13 @@ https://<host>/wiki/spaces/<SPACEKEY>/pages/<pageId>/<제목슬러그>
 ## 3. 경로 A — MCP 읽기 (소스가 승인된 경우)
 
 ```
-getConfluencePage(cloudId, pageId, contentFormat: "html")
-getConfluencePageDescendants(cloudId, pageId, depth, limit)
+getConfluenceContent(cloudId, content_id: pageId, content_format: "html", detail: "full")
+executeRead(name: "getConfluenceContentDescendants", cloudId, inputs: {contentId: pageId, depth, limit})
 ```
 
-`contentFormat: "html"`로 받으면 MCP HTML 형식 그대로라 변환 부담이 적다. 단 첨부 `<figure>` 참조는 타겟 사이트에서 무효다 (§5).
+(2026-12-02 커넥터 기준. `detail: "full"` 이 없으면 본문 없이 요약만 온다. 옛 이름 대응은 `confluence-writing` `confluence-ops.md` §0.)
+
+`content_format: "html"`로 받으면 MCP HTML 형식 그대로라 변환 부담이 적다. 단 첨부 `<figure>` 참조는 타겟 사이트에서 무효다 (§5).
 
 ## 4. 경로 B — 브라우저 읽기 (소스가 미승인인 경우)
 
