@@ -21,9 +21,48 @@ Atlassian MCP(`createConfluenceContent` / `updateConfluenceContent` / `getConflu
 - **응답 모양**: 버전은 `metadata.version.number`, 스페이스 지침 여부는 `metadata.hasSpaceInstructions`. 이 값이 `false` 면 쓰기 전에 `getConfluenceSpace` 를 부르지 않아도 된다(mobaseasec4 는 `false` — 2026-12-02 확인).
 - **초안 버전 번호는 발행 버전과 다르다.** 그래서 "응답 version 이 +1 인가" 비교는 하지 않는다. 대신 응답이 성공인지, 새 `snapshotToken` 이 왔는지 확인한다.
 - **`showConfluenceEditor`** 는 도구 설명이 권하더라도 부르지 않는다. 사용자가 편집 화면을 원할 때만 부른다.
-- **부분 수정 기능(`edits`)이 생겼다.** `updateConfluenceContent` 에 `body` 대신 `edits`(replaceNode·insertNodeAfter 등, `data-local-id` 기준)를 줄 수 있다. 아직 실측하지 않았다(2026-12-02). 기본은 계속 **전체 본문 교체**다. 써 보고 결과를 이 절에 적는다.
-- **무인 실행(`run.cmd`)의 허용 목록**도 새 이름으로 적어야 한다. 옛 이름이 남아 있으면 Confluence 호출이 전부 자동 거부된다. 그래도 종료 코드는 0 으로 끝난다(ecody-ecm-monitor 2026-12-02 실측).
+- ⭐ **부분 수정(`edits`)이 기존 페이지 수정의 기본이다** (2026-12-03 실측 → §0.1). `updateConfluenceContent` 에 `body` 대신 `edits` 를 주면 **바꾼 노드만 바뀌고 나머지는 서버가 그대로 둔다.** 본문 전체를 다시 보내는 방식은 구조를 갈아엎을 때만 쓴다.
+- **무인 실행(`run.cmd`)의 허용 목록**도 새 이름으로 적어야 한다. 옛 이름이 남아 있으면 Confluence 호출이 전부 자동 거부된다. 그래도 종료 코드는 0 으로 끝난다(ecody-ecm-monitor 2026-12-02 실측). 두 모니터링 스킬의 `run.cmd` 는 2026-12-03 부터 결과 JSON 의 `permission_denials` 를 보고 종료 코드 5 로 바꾼다.
 - 🔴 **2026-12-02 재연결 뒤 접근되는 사이트는 `mobaseasec` 하나뿐이다.** `getAccessibleAtlassianResources` 결과에 개인 `ljindong.atlassian.net` 이 없다. 개인 TECH 스페이스에 쓰려면, 사용자가 커넥터 승인 화면에서 개인 사이트도 다시 허용해야 한다. 그 전에는 개인 사이트 요청을 받으면 "커넥터에 개인 사이트가 연결돼 있지 않다"고 알리고 멈춘다.
+
+### 0.1 부분 수정 (`edits`) ⭐ 실측 2026-12-03
+
+**출처**: mobaseasec 의 큰 페이지 세 장에서 부분 수정을 써 봤다. 패치 대표 `381714654`·`381747206` 은 둘 다 페이지 속성 매크로와 사람이 적는 칸이 있는 페이지다. 나머지 한 장은 일지 `408879105` 다. 수정 호출은 모두 7번이었고 전부 성공 응답을 받았다. 그중 두 번은 자리가 틀렸다(아래 함정).
+
+**왜 기본인가.** 본문 전체를 다시 보내면 나머지 수만 자를 내가 글자 그대로 옮겨야 한다. 그 과정에서 글자가 깨지거나, 사람이 적은 칸을 덮을 위험이 있다. 부분 수정은 **내가 지목한 노드만** 바뀐다. 오늘 고친 두 대표 페이지에서도 속성 매크로의 👤 칸(사내 일감·사내 진행 상태)이 한 글자도 바뀌지 않았다.
+
+**호출 모양**
+
+```
+1. getConfluenceContent(content_format="html", detail="full", draft=true)
+   → 본문의 data-local-id 와 snapshotToken 을 얻는다
+2. updateConfluenceContent(cloudId, contentId, snapshotToken, versionMessage,
+     edits=[{name, localId, value}, …])          ← body 는 주지 않는다(둘은 함께 못 쓴다)
+3. 응답의 snapshot.token 이 다음 호출의 snapshotToken 이다
+4. 다시 읽어 확인한다 (아래 "확인은 필수")
+```
+
+| 작업 | 쓰는 법 | 실측 |
+| --- | --- | --- |
+| `replaceNode` | `localId` = 바꿀 노드, `value` = 그 노드의 새 html. **`value` 에 같은 `data-local-id` 를 다시 붙인다** | ✅ 문단·표 칸 문단·제목(h3) 모두 됐다. 속성 매크로 안의 칸 문단 하나만 바꿔도 매크로와 다른 칸은 그대로다 |
+| `insertNodeAfter` | `localId` = 기준 노드, `value` = 새 노드 | ✅ 표 행(`<tr>`) 뒤에 `<tr>` 를 넣으면 **표 안에** 들어간다. 새 칸에 `data-colwidth` 를 주면 폭도 맞는다 |
+| `deleteNode` | `localId` 만 | ✅ |
+| `appendNodeToEnd` | — | 🔴 **표의 id 를 주면 행이 표 끝이 아니라 페이지 맨 끝에 붙고, `<tr>` 가 풀려 문단 세 개가 된다.** 표에 행을 덧붙일 때는 쓰지 않는다 → 마지막 행 id 로 `insertNodeAfter` |
+
+**함정과 규칙**
+
+| 규칙 | 왜 (실측) |
+| --- | --- |
+| 🔴 **같은 기준 노드 뒤에 여러 개를 넣지 않는다 — 사슬로 잇는다** | 한 호출에 `insertNodeAfter(X, A)` · `insertNodeAfter(X, B)` 를 주자 순서가 **X, A, B** 로 들어갔다. 기대한 순서는 X, B, A 였다. 순서를 믿을 수 없으므로 **새 노드에 `data-local-id` 를 직접 붙이고**(12자리 소문자 16진수), 다음 노드는 **그 id 뒤에** 넣는다. 내가 붙인 id 는 서버가 그대로 받아들여 다음 호출에서 지목할 수 있었다 |
+| 🔴 **기준 노드는 내용으로 확인하고 고른다** | 행 id 를 잘못 골라 11-19 행이 11-09 행보다 앞에 들어갔다(내 실수). 표 행 id 는 생김새가 다 같아서 눈으로 구별이 안 된다. **그 행의 첫 칸 글자로 확인한 뒤** id 를 쓴다 |
+| 🔴 **확인은 필수 — 고친 뒤 다시 읽는다** | 위 두 사고 모두 응답은 `ok:true` 였다. **성공 응답은 위치가 맞았다는 뜻이 아니다.** `getConfluenceContent(content_format="markdown", detail="full")` 로 다시 읽어 바꾼 자리와 그 앞뒤를 본다. 틀렸으면 `deleteNode` 후 다시 넣는다 |
+| `data-local-id` 는 받은 그대로 쓴다 | 같은 페이지 안에 36자 UUID 꼴(`fd2fb7db-0b47-…`)과 12자 꼴(`13ec7b6ee9c9`)이 섞여 있다. 어느 쪽이든 받은 문자열 그대로 넣는다 |
+| 호출마다 토큰이 바뀐다 | 연달아 고칠 때는 **직전 응답의 `snapshot.token`** 을 쓴다. 초안으로 읽어 받은 `d1:…` 토큰으로 바로 발행됐다(`draft` 는 주지 않는다) |
+| 호출 1 번 = 판 1 개 | 여러 군데를 고칠 때는 **한 호출의 `edits` 배열에 모은다.** 판 이력이 덜 지저분해진다 |
+| `replaceNode` 의 `value` 는 **그 노드 전체**다 | 긴 문단에서 한 문장만 바꿔도 문단 전체를 다시 써야 한다. 받은 html 에서 그 문단을 그대로 복사해 해당 문장만 고친다. 페이지 전체를 옮기는 것보다 위험이 훨씬 작다 |
+| 큰 페이지 읽기 | 대표 페이지(198·199) 의 html 전체가 **한 응답에 잘리지 않고 왔다.** 옛 커넥터의 "36,130 자에서 잘림"은 이번에 재현되지 않았다. 정확한 글자 수는 재지 않았다 |
+
+**`body` 전체 교체를 쓰는 경우** — 페이지 구조를 갈아엎을 때, 그리고 페이지를 처음부터 다시 쓸 때(재작성)만이다. 그때는 §4.1 의 5단계를 그대로 따른다.
 
 ---
 
@@ -39,7 +78,7 @@ Atlassian MCP(`createConfluenceContent` / `updateConfluenceContent` / `getConflu
 - 작업 시작 시 `getAccessibleAtlassianResources`로 대상 인스턴스가 목록에 있는지 확인한다. cloudId 자리에는 호스트명(`mobaseasec.atlassian.net`)을 그대로 넣어도 된다. 목록에 없는 사이트는 쓸 수 없다(§0 마지막 줄).
 - **스페이스·부모 페이지는 매번 확인**한다 — 특히 사내(mobaseasec)는 스페이스가 여럿이므로 어느 스페이스/부모 밑에 둘지 가정하지 않는다. 개인은 TECH 스페이스가 기본.
 - mobaseasec **신규 프로젝트 페이지 세트 개설**은 본 스킬이 아니라 `confluence-project-page` 스킬 담당 — 본 스킬은 기술 문서·일반 페이지 작성.
-- `updateConfluenceContent`의 `body`는 페이지 전체 본문이다. 일부만 보내면 나머지가 사라진다(`edits` 부분 수정은 §0 — 미실측).
+- `updateConfluenceContent`의 `body`는 페이지 전체 본문이다. 일부만 보내면 나머지가 사라진다. 일부만 고칠 때는 `body` 가 아니라 `edits` 를 쓴다(§0.1).
 - MCP에는 **첨부파일 업로드 도구가 없다** (`attachmentId`는 기존 첨부 참조용).
 
 ## 2. contentFormat 선택 ⭐⭐⭐ (가장 먼저 정할 것)
@@ -116,12 +155,14 @@ body.format: markdown / html   (2026-12 커넥터부터 adf 는 없다)
 2. 허락 직후 getConfluenceContent(detail="full", draft=true)로 최신 본문 fetch
    → 첨부 있으면 content_format: "html" (§4.3), 없으면 markdown 가능
    → snapshotToken 을 기억한다. 기억해 둔 본문과 다르면 사용자 직접 편집이 있었음 → 보존 대상 파악
-3. fetch한 본문 위에서 필요한 부분만 교체 (사용자 편집·첨부 참조 그대로 유지)
-4. 수정한 전체 본문을 updateConfluenceContent 의 body 로, 2번의 snapshotToken 과 함께 전송 (fetch 형식과 동일 형식)
-5. versionMessage에 "[구체 위치] 수정" 명시 → 응답이 성공인지 확인(snapshot_stale 이면 2번부터 다시) → 사용자 보고
+3. 바꿀 노드를 data-local-id 로 고른다 (내용으로 확인 — §0.1)
+4. ⭐ 기본: updateConfluenceContent(edits=[…], snapshotToken) — 바꿀 노드만 보낸다 (§0.1)
+   예외: 구조를 갈아엎을 때만 fetch 한 전체 본문을 고쳐 body 로 보낸다 (fetch 형식 = send 형식)
+5. versionMessage에 "[구체 위치] 수정" 명시 → 응답이 성공인지 확인(snapshot_stale 이면 2번부터 다시)
+   → ⭐ 다시 읽어 바꾼 자리와 앞뒤가 맞는지 본다 (성공 응답 ≠ 위치가 맞음) → 사용자 보고
 ```
 
-변경 규모별로 달라지는 것은 3단계 교체 범위뿐: 한 줄/한 표(패턴 A), 섹션 재작성(패턴 B), 전면 개편(패턴 C — 이 경우도 허락+fetch는 동일 수행).
+변경 규모별로 달라지는 것은 3·4단계뿐: 한 줄/한 표(패턴 A — `edits`), 섹션 재작성(패턴 B — `edits` 로 노드 여럿을 교체·삽입), 전면 개편(패턴 C — `body` 전체. 이 경우도 허락+fetch는 동일 수행).
 
 ### 4.2 생성과 수정의 권한 차이
 
@@ -162,7 +203,8 @@ body.format: markdown / html   (2026-12 커넥터부터 adf 는 없다)
 | --- | --- | --- |
 | "작은 변경이니 허락 생략" | 한 줄 변경에도 본문 전체 교체 — fetch 안 했으면 사용자 편집 소실 | 규모 무관 5단계 |
 | "방금 fetch했으니 또 안 해도 됨" | 그 사이 사용자가 페이지를 만졌을 수 있음 | update 직전 매번 새로 fetch |
-| "일부분만 보내면 되겠지" | body는 전체 필수 — 나머지 소실 | 항상 전체 body |
+| "일부분만 body 로 보내면 되겠지" | body는 전체 필수 — 나머지 소실 | 일부만 고칠 때는 body 가 아니라 `edits` (§0.1) |
+| "`ok:true` 니까 됐다" | 행이 표 밖·엉뚱한 순서에 들어가도 성공 응답이 온다(2026-12-03) | 고친 뒤 다시 읽어 위치 확인 |
 | "부모 목차 갱신은 자연스러운 후속" | 별개 수정 작업 | 기본 안 함, 요청 시 별도 허락 |
 | 첨부 페이지를 markdown 왕복 | 이미지 소실 | 첨부 있으면 무조건 html |
 

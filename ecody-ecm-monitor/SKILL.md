@@ -48,7 +48,7 @@ eCoDY ECM (330366991)                                   <- 부모. ECM-INDEX 안
 
 ### Atlassian MCP 도구 이름 (2026-12-02 기준)
 
-사용자가 Atlassian 커넥터를 V2 로 다시 연결하면서(2026-12-01~02) 도구 이름과 호출 방법이 바뀌었다. **옛 이름은 더 이상 없다.** `run.cmd` 허용 목록에 옛 이름이 남아 있으면 무인 실행에서는 Confluence 호출이 전부 자동 거부된다. 그러면 실패 페이지조차 못 만들고 "Nothing was published to Confluence" 로 끝나는데, 종료 코드는 0 이다(2026-12-02 실측).
+사용자가 Atlassian 커넥터를 V2 로 다시 연결하면서(2026-12-01~02) 도구 이름과 호출 방법이 바뀌었다. **옛 이름은 더 이상 없다.** `run.cmd` 허용 목록에 옛 이름이 남아 있으면 무인 실행에서는 Confluence 호출이 전부 자동 거부된다. 그러면 실패 페이지조차 못 만들고 "Nothing was published to Confluence" 로 끝나는데, 종료 코드는 0 이다(2026-12-02 실측). ⭐ **2026-12-03 부터 `run.cmd` 가 이것을 잡는다** — 결과 JSON 의 `permission_denials` 에 Atlassian 도구가 하나라도 있으면 종료 코드를 **5** 로 바꿔 `예약 실행 점검` 이 알림을 띄운다(원문 JSON 은 `logs\last-run.json` 에도 남는다). 11월 로그에도 이런 거부가 3건 있었다(`fetch`·`searchConfluenceUsingCql` — 허용 목록에 없는 도구를 부른 것). 알림이 뜨면 허용 목록과 스킬이 부르는 도구 이름을 맞춘다.
 
 | 하는 일 | 옛 이름 (없음) | 지금 쓰는 것 |
 | --- | --- | --- |
@@ -56,7 +56,7 @@ eCoDY ECM (330366991)                                   <- 부모. ECM-INDEX 안
 | 페이지 읽기 | `getConfluencePage(pageId, contentFormat)` | `getConfluenceContent(cloudId, content_id, content_format, detail="full")` — **`detail="full"` 을 빼면 본문 없이 요약만 온다** |
 | 수정용으로 읽기 | 위와 같음 | `getConfluenceContent(…, content_format="html", detail="full", draft=true)` → 응답의 `snapshotToken`(예 `d1:12`)을 기억한다 |
 | 페이지 만들기 | `createConfluencePage(spaceId, parentId, title, contentFormat, body)` | `createConfluenceContent(cloudId, contentType="page", parent={spaceId:"43843599", parentContentId:"…"}, title, body={format:"html", value:…})` — **`contentType="page"` 를 꼭 준다**(기본 권장이 live_doc 이다) |
-| 페이지 고치기 | `updateConfluencePage(pageId, contentFormat, body, versionMessage)` | `updateConfluenceContent(cloudId, contentId, body={format:"html", value:…}, snapshotToken, versionMessage, title?)` — `draft` 는 넣지 않는다(넣으면 초안만 저장되고 발행되지 않는다) |
+| 페이지 고치기 | `updateConfluencePage(pageId, contentFormat, body, versionMessage)` | ⭐ 기본 `updateConfluenceContent(cloudId, contentId, edits=[{name, localId, value}…], snapshotToken, versionMessage, title?)` — 바꿀 노드만 보낸다(`references/confluence-updates.md` §0). 본문 전체 교체(`body={format:"html", value:…}`)는 새 원장 골격처럼 통째로 쓸 때만. `draft` 는 넣지 않는다(넣으면 초안만 저장되고 발행되지 않는다) |
 | 형식 안내 | `getContentFormatGuide(toolName)` | `executeRead(name="getContentFormatGuide", inputs={toolName:"createConfluencePage"})` · `updateConfluencePage` 도 같은 방식. 이 이름은 그대로다 |
 | CQL 검색 | `searchConfluenceUsingCql` | `searchConfluence(cloudId, cql)` |
 
@@ -65,7 +65,7 @@ eCoDY ECM (330366991)                                   <- 부모. ECM-INDEX 안
 - 응답의 버전은 `metadata.version.number` 에 있다.
 - 커넥터가 또 바뀌어 위 이름이 안 보이면, `discover` 로 같은 일을 하는 작업 이름을 찾는다(허용 목록에 있다). 그 뒤 `run.cmd` 와 이 표를 함께 고친다.
 
-`run.cmd` 는 ASCII·CRLF 로 유지한다(cmd.exe 가 ANSI 코드페이지로 읽어 한글·LF 에서 깨진다). 토큰은 작업 스케줄러가 넘겨주는 사용자 환경변수를 쓰고, 없으면 레지스트리에서 한 번 더 읽는다. 종료 코드가 0 이 아니면 로그에 남고 비프음이 난다 — 흔한 원인은 토큰 만료(2027-03), MCP OAuth 만료, 사내망 미연결이다.
+`run.cmd` 는 ASCII·CRLF 로 유지한다(cmd.exe 가 ANSI 코드페이지로 읽어 한글·LF 에서 깨진다). 토큰은 작업 스케줄러가 넘겨주는 사용자 환경변수를 쓰고, 없으면 레지스트리에서 한 번 더 읽는다. 종료 코드가 0 이 아니면 로그에 남고 비프음이 난다. **코드 5 = Atlassian 도구 호출이 거부됨**(허용 목록 점검). 그 밖의 흔한 원인은 토큰 만료(2027-03), MCP OAuth 만료, 사내망 미연결이다.
 
 점검기는 `<저장소>\watchdog\check_runs.ps1` 다(설명은 그 폴더의 `README.md`). 프로그램은 저장소에, 로그·보고서는 작업 폴더 `D:\Ljindong\automation\watchdog\` 에 둔다. Claude 를 쓰지 않는 순수 PowerShell 이라 API/DNS 가 죽은 날에도 동작한다. 로그의 `RUN START` / `EXIT CODE` 줄로 판정하고, 결과를 `watchdog\check-YYYY-MM.log` 에 쌓고, 문제가 있으면 `ALERT-YYYY-MM-DD.txt` 를 메모장으로 띄운다 - **하루 한 번만** 띄우고, 그 뒤로는 내용만 갱신한다. 예약을 등록·변경한 날은 판정하지 않는다(시각이 지난 뒤 등록하면 기록이 없는 것이 당연하다). 머리글은 `^=+ 날짜 시각 RUN START` 로 정확히 맞춰 찾는다 - 느슨하게 찾으면 로그에 적어 둔 메모까지 실행으로 오인한다(2026-11-05 실측).
 
@@ -82,7 +82,7 @@ eCoDY ECM (330366991)                                   <- 부모. ECM-INDEX 안
 - 생성: 묶음 `384761860` 아래 **날짜별 기록 페이지**(성공·실패 모두), 부모 `330366991` 아래 **없는 원장 페이지**(최초 1회). 날짜 페이지를 부모 바로 아래에 만들지 않는다.
 - 수정 허용 범위는 세 가지뿐이다: ① 그룹별 원장 페이지(행 추가·갱신), ② 부모 페이지의 `ECM-INDEX` 관리 영역, ③ 같은 날 이 스킬이 만든 당일 기록 페이지(추가 수집분 덧붙이기), ④ 이 스킬이 만든 `(수집 실패)` 페이지(복구 표시). 그 밖의 페이지는 읽기만 한다.
 - 묶음 페이지 `384761860` 의 **본문**은 사람이 쓴 안내문이다 — 읽기만 하고 고치지 않는다. 그 아래에 날짜 페이지를 **만드는** 것은 허용이고, 묶음 본문을 쓰는 것은 금지다.
-- 모든 수정은 **직전 `getConfluenceContent(content_format="html", detail="full", draft=true)` → 필요한 부분만 바꿈 → 나머지는 받은 html 그대로 → 받은 `snapshotToken` 으로 `updateConfluenceContent`** 순서를 지킨다. MCP는 본문 전체를 교체하므로, 받은 html을 건너뛰고 새로 쓰면 사람이 붙여 둔 내용·첨부가 사라진다.
+- 모든 수정은 **직전 `getConfluenceContent(content_format="html", detail="full", draft=true)` → 바꿀 노드만 `updateConfluenceContent(edits=[…], snapshotToken)` → 다시 읽어 확인** 순서를 지킨다(2026-12-03 개정, `confluence-writing` 스킬 `references/confluence-ops.md` §0.1). 나머지는 서버가 그대로 두므로 사람이 붙여 둔 내용·첨부가 보존된다. 본문 전체(`body`)를 보낼 때는 받은 html 을 건너뛰고 새로 쓰면 그것들이 사라진다.
 - 삭제·이동(`parentId` 변경)은 하지 않는다. 오래된 페이지 정리도 하지 않는다.
 
 ## 설계 원칙 — 왜 이렇게 하는가
@@ -91,7 +91,7 @@ eCoDY ECM (330366991)                                   <- 부모. ECM-INDEX 안
 - **구간은 직전 페이지가 정한다.** 직전 성공 페이지 본문의 `ECM-WINDOW-END-UTC` 마커가 다음 구간의 시작이다. 주말·휴일·실패가 끼어도 빈틈이 생기지 않는다.
 - **조용한 실패가 최악이다.** 세션 만료로 0건이 나오면 "변경 없음"과 구별되지 않는다. 그래서 세션을 먼저 검사하고, 실패하면 실패 페이지를 만들고 부모 안내 영역의 마지막 실행을 실패로 바꾼다.
 - **원장은 문서 단위로 누적한다.** 같은 문서가 여러 날 바뀌어도 행은 하나이고, 그 행에 최근 변경과 이력이 쌓인다. 새 문서만 맨 위에 올라가므로 "새로 생긴 것"이 늘 위에 보인다.
-- **원장을 그룹별로 나눈 이유**: 하루 수십 문서가 바뀌어 한 표에 쌓으면 금세 수백~천 행이 된다. MCP 수정은 본문 전체를 주고받으므로 표가 작아야 빠르고 안전하다.
+- **원장을 그룹별로 나눈 이유**: 하루 수십 문서가 바뀌어 한 표에 쌓으면 금세 수백~천 행이 된다. (2026-12-03 이후 수정은 행 단위 `edits` 라 표 크기가 쓰기 위험을 키우지는 않지만, 읽기는 여전히 본문 전체다 — 표가 작아야 빠르다.)
 - **고객사 전용 자료다.** 요약·링크 중심으로 쓰고 본문을 옮겨 적지 않는다. 설정값·버전 같은 사실은 짧게 인용해도 된다.
 
 ## 전체 흐름
@@ -120,6 +120,8 @@ python -c "import datetime as d;u=d.datetime.now(d.timezone.utc);k=u+d.timedelta
 ```
 
 출력은 `KST 2026-11-05 4 14:36` / `UTC 2026-11-05T05:36:43Z` 꼴이다. 요일 매핑 `1=월 … 7=일`. 이 값만 오늘의 날짜로 쓰고, 이전 페이지 제목의 날짜를 복사하지 않는다. UTC 쪽이 `WINDOW_END` 다.
+
+🔴 **오늘이 아닌 날짜에 요일을 붙일 때도 짐작하지 않는다** — `python -c "import datetime as d;print(d.date.fromisoformat('2026-12-01').isoweekday())"` 로 구한다(숫자로 찍는다 — 한글은 콘솔에서 깨진다). 2026-12-03 IMS 일지가 화요일을 월요일로 적었다.
 
 **왜 `date` 나 `Get-Date` 가 아니라 python 인가** (2026-11-05 실측): 무인 실행은 `run.cmd` 의 허용 목록을 `Bash(python *)`·`PowerShell(python *)` 로 좁혀 두었다. `Get-Date` 로 요일을 물으면 목록에 없어 거부되고, 무인 세션은 승인 창도 띄울 수 없어 그대로 막힌다. python 은 허용 목록에 있으니 통한다. 한국은 서머타임이 없어 UTC+9 고정 환산이 정확하다.
 

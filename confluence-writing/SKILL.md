@@ -29,7 +29,7 @@ Confluence 페이지를 **어떻게 쓰고 올릴까**의 정본 규약. 톤·�
 | --- | --- | --- | --- |
 | **A. 신규 페이지 작성** | "이 내용으로 페이지 만들어줘" | 인스턴스·부모 확인 → 작성 → 발행 | writing-style, page-structure, formatting-cheatsheet → confluence-ops |
 | **B. 다중 페이지 신규 가이드** | "○○ 가이드 만들어줘" (하위 여러 개) | ⭐ `tech-research-to-confluence`의 목차 승인 게이트 먼저 → 이후 A와 동일 | + tech-research의 content-planning |
-| **C. 단순 수정 (첨부 없음)** | "그 페이지 §3 표 고쳐줘" | 변경안 제시 → 허락 → fetch → 교체 → 전체 send | confluence-ops §4 |
+| **C. 단순 수정 (첨부 없음)** | "그 페이지 §3 표 고쳐줘" | 변경안 제시 → 허락 → fetch → **바꿀 노드만 `edits` 로 send** → 다시 읽어 확인 | confluence-ops §0.1 · §4 |
 | **D. 첨부 있는 페이지 수정** | SVG·이미지가 있는 페이지 | C와 동일하되 **html 왕복 필수** | confluence-ops §4.3 ⭐ |
 | **E. 기존 트리 확장** | "그 가이드에 페이지 추가/보강" | 기존 트리 조회(중복 방지) → 신규/수정 분류 → 승인 → 진행 | confluence-ops §3.2~3.3 |
 
@@ -38,7 +38,7 @@ Confluence 페이지를 **어떻게 쓰고 올릴까**의 정본 규약. 톤·�
 ## 3. 🚫 사고 방지 절대 규칙
 
 1. **사용자 허락 없이 `updateConfluenceContent`를 호출하지 않는다.** 오타 한 글자도 예외 없음. 새 페이지 생성의 후속(부모 목차 갱신 등)도 별개의 수정 작업 — 기본은 하지 않음(연결 최소화 정책), 요청 시 별도 허락.
-2. **update 직전에 반드시 `getConfluenceContent(detail="full", draft=true)`로 최신 본문과 `snapshotToken` fetch.** body는 전체 교체이며, fetch 생략 시 사용자 편집이 통째로 사라진다.
+2. **update 직전에 반드시 `getConfluenceContent(detail="full", draft=true)`로 최신 본문과 `snapshotToken` fetch.** 기존 페이지는 **바꿀 노드만 `edits`(`data-local-id` 기준)로 보내는 것이 기본**이다 — 나머지는 서버가 그대로 둔다(confluence-ops §0.1, 2026-12-03 실측). `body` 를 보내면 전체 교체이므로, 구조를 갈아엎을 때만 쓴다. 어느 쪽이든 **고친 뒤 다시 읽어 위치를 확인한다** — 성공 응답이 와도 행이 엉뚱한 자리에 들어간 적이 있다.
 3. **첨부(SVG·이미지) 있는 페이지는 반드시 html 왕복**(읽기 `content_format: "html"`, 쓰기 `body.format: "html"`). markdown 왕복 시 `<figure>` 참조가 깨져 이미지가 사라진다. `data-id`/`data-collection`은 한 글자도 변경 금지.
 4. **표가 포함된 신규 페이지는 `html`로 작성 + 셀 `data-colwidth` 폭 배분** (formatting-cheatsheet §2.2 — `<colgroup>` 직접 작성 금지, 저장 시 제거됨). 표 없는 페이지만 markdown.
 5. **본문 헤더는 H3부터.** H1(title 중복)·H2(과대) 금지 — 모든 페이지 예외 없음.

@@ -108,9 +108,22 @@ claude -p "/ecody-ims-patch-monitor" ^
   --add-dir "%USERPROFILE%\.claude\skills" ^
   --allowedTools "Bash(python *),PowerShell(python *),Read,Write,Glob,Grep,ToolSearch,mcp__claude_ai_Atlassian_MCP__getConfluenceContent,mcp__claude_ai_Atlassian_MCP__createConfluenceContent,mcp__claude_ai_Atlassian_MCP__updateConfluenceContent,mcp__claude_ai_Atlassian_MCP__searchConfluence,mcp__claude_ai_Atlassian_MCP__executeRead,mcp__claude_ai_Atlassian_MCP__discover" ^
   --permission-prompts none ^
-  --output-format json >> "%LOG%" 2>&1
+  --output-format json > "logs\last-run.json" 2>&1
 
 set RC=%ERRORLEVEL%
+type "logs\last-run.json" >> "%LOG%"
+
+REM claude exits 0 even when every Confluence call was auto-denied
+REM (2026-12-01/02: allow list still had the old tool names). The JSON
+REM result lists them under permission_denials as "tool_name":"mcp__...".
+REM Turn that into exit code 5 so the watchdog raises an alert.
+if "%RC%"=="0" (
+  findstr /R /C:"tool_name.:.mcp__claude_ai_Atlassian" "logs\last-run.json" >nul 2>&1
+  if not errorlevel 1 (
+    set RC=5
+    echo [FAIL] Atlassian MCP call was denied - check --allowedTools names.>> "%LOG%"
+  )
+)
 echo ===== EXIT CODE %RC% =====>> "%LOG%"
 
 REM A non-zero code is an incident. Usual causes: token expiry (2027-03),

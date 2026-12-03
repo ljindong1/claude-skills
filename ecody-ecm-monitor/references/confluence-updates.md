@@ -5,9 +5,9 @@
 ## 0. 공통 수정 규칙
 
 1. **직전 fetch**: `getConfluenceContent(cloudId="mobaseasec.atlassian.net", content_id=…, content_format="html", detail="full", draft=true)`. 받은 html과 `snapshotToken`을 기억한다. 일반 페이지(type=page)는 초안으로 읽어야 수정에 쓸 수 있는 토큰이 온다. `draft` 없이 읽은 토큰(`v:N` 꼴)은 거부될 수 있다.
-2. **국소 변경**: 아래 절에서 정한 위치만 바꾼다. 나머지 html은 **받은 그대로** 이어 붙인다. `data-id`, `data-collection`, `<figure>`, 매크로 노드 등 모르는 요소는 한 글자도 건드리지 않는다 — 사람이 페이지에 댓글·이미지·설명을 붙였을 수 있다.
-3. **송신**: `updateConfluenceContent(cloudId, contentId=…, body={format:"html", value:…}, snapshotToken=<1번 토큰>, versionMessage="[ecody-ecm-monitor] <무엇을 바꿨나>")`. 제목을 바꿀 때만 `title`을 넣는다. `draft` 는 넣지 않는다(넣으면 발행되지 않고 초안만 저장된다). 이 도구에는 부모를 바꾸는 입력이 없다. 이동은 별도 작업(`moveConfluenceContent`)이고 쓰지 않는다.
-4. **검증**: 응답이 성공이고 새 `snapshotToken`이 왔는지 확인한다. 초안으로 읽은 버전 번호는 발행 버전과 다르므로, 버전 번호 +1 비교는 하지 않는다. `snapshot_stale` 이나 충돌·거부가 나면 1번(다시 읽기)부터 한 번만 다시 한다. 같은 본문을 새 토큰으로 그대로 다시 보내지 않는다. 두 번째도 실패하면 그 수정은 포기하고 결과 보고에 적는다(무인 실행을 멈추지 않는다).
+2. **국소 변경 — 노드 단위가 기본이다** (2026-12-03 개정, `confluence-writing` 스킬 `references/confluence-ops.md` §0.1). 아래 절에서 정한 위치의 노드만 `data-local-id` 로 지목해 `edits` 로 보낸다. 나머지는 서버가 그대로 둔다. 새 행·새 블록은 `insertNodeAfter` 로 넣고, 둘 이상이면 **앞에 넣은 새 노드의 id 뒤에** 사슬로 넣는다(같은 기준 뒤에 여러 개를 주면 순서가 뒤집힌다). `appendNodeToEnd` 에 표 id 를 주지 않는다 — 행이 페이지 맨 끝에 문단으로 풀려 붙는다. (전체 교체로 보낼 때의 옛 규칙:) 나머지 html은 **받은 그대로** 이어 붙인다. `data-id`, `data-collection`, `<figure>`, 매크로 노드 등 모르는 요소는 한 글자도 건드리지 않는다 — 사람이 페이지에 댓글·이미지·설명을 붙였을 수 있다.
+3. **송신**: ⭐ 기본 `updateConfluenceContent(cloudId, contentId=…, edits=[{name, localId, value}…], snapshotToken=<1번 토큰>, versionMessage="[ecody-ecm-monitor] <무엇을 바꿨나>")`. 한 페이지의 수정은 한 호출에 모은다. 본문 전체 교체(`body={format:"html", value:…}`)는 새 원장 골격을 처음 채울 때처럼 구조를 통째로 쓸 때만 쓴다. 제목을 바꿀 때만 `title`을 넣는다. `draft` 는 넣지 않는다(넣으면 발행되지 않고 초안만 저장된다). 이 도구에는 부모를 바꾸는 입력이 없다. 이동은 별도 작업(`moveConfluenceContent`)이고 쓰지 않는다.
+4. **검증**: 응답이 성공이고 새 `snapshotToken`이 왔는지 확인한다. ⭐ **`edits` 를 썼으면 다시 읽어(`content_format="markdown", detail="full"`) 바꾼 자리와 앞뒤를 본다** — 행이 표 밖이나 엉뚱한 순서에 들어가도 응답은 성공이다(2026-12-03 실측). 틀렸으면 `deleteNode` 후 한 번 다시 넣는다. 초안으로 읽은 버전 번호는 발행 버전과 다르므로, 버전 번호 +1 비교는 하지 않는다. `snapshot_stale` 이나 충돌·거부가 나면 1번(다시 읽기)부터 한 번만 다시 한다. 같은 본문을 새 토큰으로 그대로 다시 보내지 않는다. 두 번째도 실패하면 그 수정은 포기하고 결과 보고에 적는다(무인 실행을 멈추지 않는다).
 5. **위치를 못 찾으면 쓰지 않는다**: 기대한 마커·구조가 없으면 추측으로 끼워 넣지 말고, §별 폴백 규칙을 따른다.
 
 ## 1. 당일 페이지에 추가 수집분 덧붙이기 (M7-B)

@@ -11,14 +11,14 @@ SWP Delivery_Patch 티켓 하나를 출발점으로 **연결된 자료 전부**�
 
 ## Atlassian MCP 도구 이름 (2026-12-02 기준) — 본문의 옛 이름은 이 표로 바꿔 읽는다
 
-사용자가 Atlassian 커넥터를 V2 로 다시 연결하면서(2026-12-01~02) 도구 이름과 호출 방법이 바뀌었다. 아래 본문과 실측 기록에 남은 옛 이름은 **당시 사실의 기록**이다. 호출할 때는 오른쪽 열을 쓴다. `run.cmd` 허용 목록에 옛 이름이 남아 있으면, 무인 실행에서 Confluence 호출이 전부 자동으로 거부된다. 그래도 종료 코드는 0 이다(ecody-ecm-monitor 2026-12-02 실측).
+사용자가 Atlassian 커넥터를 V2 로 다시 연결하면서(2026-12-01~02) 도구 이름과 호출 방법이 바뀌었다. 아래 본문과 실측 기록에 남은 옛 이름은 **당시 사실의 기록**이다. 호출할 때는 오른쪽 열을 쓴다. `run.cmd` 허용 목록에 옛 이름이 남아 있으면, 무인 실행에서 Confluence 호출이 전부 자동으로 거부된다. 그래도 claude 의 종료 코드는 0 이다(ecody-ecm-monitor 2026-12-02 실측). ⭐ **2026-12-03 부터 `run.cmd` 가 이것을 잡는다** — 결과 JSON 의 `permission_denials` 에 Atlassian 도구가 하나라도 있으면 종료 코드를 **5** 로 바꿔 `예약 실행 점검` 이 알림을 띄운다(원문 JSON 은 `logs\last-run.json` 에도 남는다). 11월 로그에도 이런 거부가 3건 있었다(`fetch`·`searchConfluenceUsingCql` — 허용 목록에 없는 도구를 부른 것). 알림이 뜨면 허용 목록과 스킬이 부르는 도구 이름을 맞춘다.
 
 | 옛 이름 (없음) | 지금 쓰는 것 |
 | --- | --- |
 | `getConfluencePageDescendants(pageId, depth)` | `executeRead(name="getConfluenceContentDescendants", cloudId, inputs={contentId, depth:1, limit:250})` |
 | `getConfluencePage(pageId, contentFormat)` | `getConfluenceContent(cloudId, content_id, content_format, detail="full")` — `detail="full"` 이 없으면 요약만 온다. 고치려고 읽을 때는 `draft=true` 를 더해 `snapshotToken` 을 받는다 |
 | `createConfluencePage(spaceId, parentId, title, contentFormat, body)` | `createConfluenceContent(cloudId, contentType="page", parent={spaceId:"43843599", parentContentId:"…"}, title, body={format:"html", value:…})` — `contentType="page"` 를 꼭 준다 |
-| `updateConfluencePage(pageId, contentFormat, body, versionMessage)` | `updateConfluenceContent(cloudId, contentId, body={format:"html", value:…}, snapshotToken, versionMessage, title?)` — `draft` 는 넣지 않는다(넣으면 발행되지 않는다). `snapshot_stale` 이면 다시 읽고 다시 적용한다 |
+| `updateConfluencePage(pageId, contentFormat, body, versionMessage)` | ⭐ 기본: `updateConfluenceContent(cloudId, contentId, edits=[{name, localId, value}…], snapshotToken, versionMessage)` — 바꿀 노드만 보낸다(P8-A0). 본문 전체 교체(`body={format:"html", value:…}`)는 P2-4 재작성 때만. `draft` 는 넣지 않는다(넣으면 발행되지 않는다). `snapshot_stale` 이면 다시 읽고 다시 적용한다. 함정은 `confluence-writing` `references/confluence-ops.md` §0.1 |
 | `searchConfluenceUsingCql(cql)` | `searchConfluence(cloudId, cql)` |
 | `getContentFormatGuide(toolName)` | `executeRead(name="getContentFormatGuide", inputs={toolName:"createConfluencePage"})` — 이 작업 이름은 그대로다 |
 
@@ -74,7 +74,7 @@ SWP Delivery_Patch 티켓 하나를 출발점으로 **연결된 자료 전부**�
 **사내 Confluence(mobaseasec) — 생성·수정 가능, 삭제 금지**
 - 생성: 부모 `334594056` 아래 **① 구간 내 신규 티켓의 패치 페이지**(P8N — 무인 실행도 만든다), **② 일별 기록 페이지**(`380698635` 하위). 기준선 이전의 과거 티켓은 만들지 않고 일지의 목록에만 올린다. 🔴 **그 목록을 근거로 작업을 제안하지 않는다** (사용자 방침 2026-11-07 — "기존 것은 작업 완료한 것이라 안 해도 된다. 앞으로 일어나는 것 중심으로 간다").
 - 수정 허용 범위는 둘뿐이다: ① 이 스킬이 관리하는 패치 페이지 본문, ② 부모 페이지의 `PATCH-INDEX` 관리 영역.
-- 모든 수정은 **직전 `getConfluenceContent(content_format="html", detail="full", draft=true)` → 필요한 부분만 바꿈 → 나머지는 받은 html 그대로 → 받은 `snapshotToken` 으로 `updateConfluenceContent`** 순서를 지킨다. MCP 는 본문 전체를 교체하므로, 받은 html 을 건너뛰고 새로 쓰면 사람이 붙여 둔 내용·첨부가 사라진다.
+- 모든 수정은 **직전 `getConfluenceContent(content_format="html", detail="full", draft=true)` → 바꿀 노드만 `updateConfluenceContent(edits=[…], snapshotToken)` → 다시 읽어 확인** 순서를 지킨다(2026-12-03 개정, `confluence-writing` `references/confluence-ops.md` §0.1). `body` 로 본문 전체를 보내는 것은 P2-4 재작성 때만이다 — 그때는 받은 html 을 건너뛰고 새로 쓰면 사람이 붙여 둔 내용·첨부가 사라진다.
 - 삭제·이동(`parentId` 변경)은 하지 않는다.
 
 **사내 Redmine — 건드리지 않는다**
@@ -169,6 +169,14 @@ python -c "import datetime as d;u=d.datetime.now(d.timezone.utc);k=u+d.timedelta
 ```
 
 요일 매핑 `1=월 … 7=일`. 이 값만 오늘 날짜로 쓰고 이전 페이지 제목의 날짜를 복사하지 않는다.
+
+🔴 **오늘이 아닌 날짜의 요일도 짐작하지 않는다.** 일지 본문에 `12-01(월)` 처럼 다른 날짜에 요일을 붙일 때는 python 으로 구한다(2026-12-03 일지가 화요일을 월요일로 적었다):
+
+```bash
+python -c "import datetime as d;[print(s,d.date.fromisoformat(s).isoweekday()) for s in ['2026-11-30','2026-12-01']]"
+```
+
+출력은 숫자다(`1=월 … 7=일`) — 한글을 찍으면 콘솔 코드페이지에서 깨진다(2026-12-03 실측).
 
 **왜 `date` 나 `Get-Date` 가 아니라 python 인가**: 무인 실행은 허용 명령을 `Bash(python *)`·`PowerShell(python *)` 로 좁혀 두었다. `date`·`Get-Date` 는 목록에 없어 자동 거부된다. 한국은 서머타임이 없어 UTC+9 고정 환산이 정확하다.
 
@@ -426,7 +434,11 @@ python <저장소>\ecody-search\scripts\ecm_api.py read <pageId들> --max 60000 
 >
 > 🔴 **두 번 바뀐 이유를 기억한다.** 1차는 길이 때문(76,803자)이었고 **의미 문제를 못 고쳤다.** 2차는 의미 때문이다 — 길이를 나눠도 **축이 수집 순서면 여전히 읽히지 않는다.** 다음에 또 손댈 일이 생기면 먼저 묻는다: *독자의 질문 순서로 서 있나.*
 
-## P8. 페이지 갱신 — 무인은 부록만 고치고 대표는 사람이 본다 ⭐
+## P8. 페이지 갱신 — 무인도 노드 단위로 고친다, 사람 칸만 피한다 ⭐ (2026-12-03 개정)
+
+> ⭐ **2026-12-03 개정 요지.** 커넥터의 부분 수정(`edits`)이 실측으로 확인됐다(`confluence-writing` `references/confluence-ops.md` §0.1). 바꿀 노드만 `data-local-id` 로 지목해 보내면 **속성 매크로 안의 👤 칸은 서버가 그대로 둔다.** 아래 "대표는 사람이 본다"의 이유(속성 매크로를 통째로 다시 써야 한다)가 사라졌으므로 **무인도 대표를 고친다**(P8-A0). 대기(P8-A2)는 이제 예외다 — 실측: 198·199 의 종결 반영이 대표 수정 금지 때문에 **11-26 부터 7회차 동안 대기로만 쌓였다.**
+>
+> 이 아래 원문은 개정 전 기록이다. **P8-A0 과 충돌하면 P8-A0 이 이긴다.**
 
 **사용자 방침 2026-11-06, 2026-11-07 개정.** 이 규칙이 생긴 이유는 **크기**였다 — 통짜 패치 페이지가 4만~8만 자라 무인 실행이 본문을 보존하며 고치려면 한 장에 **읽기 2.5만 + 쓰기 2.5만 ≈ 5만 토큰**이 들고, 손으로 옮기는 동안 **글자가 깨졌다**(실측 — 아래 함정 표).
 
@@ -440,6 +452,28 @@ python <저장소>\ecody-search\scripts\ecm_api.py read <pageId들> --max 60000 
 | 기존 페이지 변화 — **쪼개지지 않은 옛 통짜 페이지** | **일지에 "갱신 대기"로 적는다**(P8-A2) | P8-B, 또는 분할로 전환 |
 
 **대표를 무인이 피하는 이유는 크기가 아니다** — 대표에는 `사내 진행 상태`·`적용 대상`·`사내 일감` 처럼 **사람이 적은 칸**이 속성 매크로 안에 있다. 속성 매크로를 통째로 다시 써야 하는 수정은 그 칸을 덮을 위험이 있어 사람이 본다.
+
+### P8-A0. 무인 실행 — 대표도 노드 단위로 고친다 ⭐ (2026-12-03 신설)
+
+P8-A1 표에서 **"대표 → P8-A2"** 로 가던 변화(상태 전환·종결, 속성값 변화, 안내 개정, 군데 수 변화)를 무인이 직접 반영한다.
+
+1. 대표를 `getConfluenceContent(content_format="html", detail="full", draft=true)` 로 읽는다.
+2. **고칠 노드를 내용으로 확인하고** `data-local-id` 를 뽑는다. 흔한 자리:
+
+| 변화 | 고칠 노드 | 방법 |
+| --- | --- | --- |
+| 상태 전환·종결 | 속성 표 `유형 / 상태` 칸의 **문단** | `replaceNode` |
+| 〃 | 서두 문단의 진척 문장 · §5 `기록 종결` 문단 | `replaceNode` |
+| 경과 한 줄 | §1.1 표의 **마지막 행 뒤** | `insertNodeAfter(마지막 행 id, <tr data-local-id="새 id">…)`. 둘 이상이면 **사슬로** — 둘째 행은 첫 새 행의 id 뒤에. 칸마다 그 표의 `data-colwidth` 를 그대로 준다 |
+| 다른 속성값 | 그 칸의 문단 | `replaceNode` |
+| 마커 | 푸터 마커 문단 | `replaceNode` — 마커 규칙(P8-A1 4번)은 그대로 |
+
+3. 🔴 **지목하지 않는 노드**: 👤 `사내 일감` · 👤 `사내 진행 상태` 칸, `적용 대상` 칸의 👤 둘째 줄이 든 문단. `적용 대상` 첫 줄을 고쳐야 하면 **P8-A2 로 넘긴다**(한 문단에 주인이 둘이라 노드 단위로도 가를 수 없다).
+4. `updateConfluenceContent(edits=[…], snapshotToken, versionMessage)` — 한 페이지의 수정은 **한 호출에 모은다.** `body` 는 보내지 않는다.
+5. 🔴 **다시 읽어 확인한다**(`content_format="markdown", detail="full"`). 볼 것: 바꾼 칸의 글자 · §1.1 행이 **날짜순**인가 · 페이지 **맨 끝에 떠돌이 문단이 없나** · 👤 칸이 읽기 전과 같은가. 틀렸으면 `deleteNode` 후 다시 넣고 다시 읽는다. **두 번 틀리면 P8-A2 로 넘기고 일지에 무엇이 틀렸는지 적는다.**
+6. 확인이 끝난 뒤에만 마커를 올리고, 일지에 **갱신 완료**로 적는다.
+
+부록(P8-A1)도 같은 방식이다 — 받은 html 전체를 다시 보내지 않고 바꿀 노드만 보낸다.
 
 ### P8-A1. 무인 실행 — 바뀐 것의 부록만 고친다 ⭐ (2026-11-07 신설)
 
@@ -462,7 +496,7 @@ P6 에서 **갱신 필요**로 판정됐고, 그 변화가 **부록 1~2장에만
 
 > ⭐ **3차 개정이 무인의 손을 넓혔다.** 속성에서 아홉을 본문으로 내리면서 **담당자·일정·수평전개 변화가 부록으로 떨어졌다** — 예전에는 전부 "속성값 변화"라 대표를 건드려야 했고, 그래서 무인은 아무것도 못 하고 대기로만 남겼다. 지금은 **거의 모든 일상 변화를 무인이 부록에서 끝낼 수 있다.**
 
-2. 해당 부록을 `getConfluenceContent(content_format="html", detail="full", draft=true)` → 바꿀 부분만 교체 → 나머지는 받은 html 그대로 → 받은 `snapshotToken` 으로 `updateConfluenceContent`(`draft` 없이).
+2. 해당 부록을 `getConfluenceContent(content_format="html", detail="full", draft=true)` → 바꿀 노드만 `edits` 로 보낸다(P8-A0 4·5번 — 다시 읽어 확인 포함). `draft` 는 넣지 않는다.
 3. 부록에는 속성 매크로도 사람 칸도 없다 — 덮을 위험이 없다. 단 **`IMS-PATCH-SUB` 푸터는 그대로 남긴다.**
 4. **대표의 `IMS-UPDATED`·`IMS-COMMENTS` 마커는 올린다** — 실제로 반영했으므로. 🔴 **`IMS-GUIDE-REV` 는 안내 개정을 실제로 반영했을 때만 올린다** — 새 문답만 들어온 회차에 함께 올리면 다음 회차가 개정을 놓친다. 대표 본문의 다른 곳은 손대지 않는다. 경과 표(§1.1)에 한 줄 추가가 필요하면 그것만 함께 바꾼다.
 5. 일지에 **갱신 완료**로 적는다 — 어느 하위 몇 번을 왜 고쳤는지.
@@ -470,7 +504,9 @@ P6 에서 **갱신 필요**로 판정됐고, 그 변화가 **부록 1~2장에만
 
 ### P8-A2. 무인 실행 — 갱신 대기로 남긴다
 
-**대표를 고쳐야 할 때**, 또는 **쪼개지지 않은 옛 통짜 페이지**일 때. 본문을 수정하지 않고 일지(P9-1)의 `갱신 대기` 절에 한 줄씩 적는다. 다음을 반드시 담는다.
+**2026-12-03 부터는 예외 경로다.** 남는 경우는 셋뿐이다 — ① `적용 대상` 첫 줄을 고쳐야 할 때 ② P8-A0 5번 확인에서 두 번 틀렸을 때 ③ **쪼개지지 않은 옛 통짜 페이지**일 때. 🔴 **같은 줄이 3회차 넘게 대기면** 일지 결과 줄 맨 앞에 `⚠️ 대기 N회차 — 사람 확인 필요` 를 쓴다(7회차 동안 아무도 몰랐던 일의 재발 방지).
+
+(개정 전 문구) **대표를 고쳐야 할 때**, 또는 **쪼개지지 않은 옛 통짜 페이지**일 때. 본문을 수정하지 않고 일지(P9-1)의 `갱신 대기` 절에 한 줄씩 적는다. 다음을 반드시 담는다.
 
 | 담을 것 | 왜 |
 | --- | --- |
@@ -481,9 +517,9 @@ P6 에서 **갱신 필요**로 판정됐고, 그 변화가 **부록 1~2장에만
 
 **대기로 남길 때는 `IMS-UPDATED`·`IMS-COMMENTS`·`IMS-GUIDE-REV` 마커를 고치지 않는다.** 마커를 올리면 다음 회차가 "이미 반영됐다"고 보고 변화를 잃는다 — **본문을 실제로 반영한 뒤에만** 마커를 올린다(P8-A1 은 반영하므로 올린다).
 
-### P8-B. 사람이 있을 때 — ADF 왕복으로 반영
+### P8-B. 사람이 있을 때 — 대기 처리
 
-일지의 `갱신 대기` 를 보고 처리한다. 절차는 함정 표의 **"큰 페이지 보존 수정 = 크롬 ADF 왕복"** 이 정본이다. 바꿀 ADF 노드만 `splice` 하고 나머지는 건드리지 않는다. 끝나면 그 페이지의 마커를 올리고 일지의 대기 줄을 **완료로 표시**한다.
+일지의 `갱신 대기` 를 보고 처리한다. ⭐ **기본은 P8-A0 과 같은 MCP 부분 수정이다**(2026-12-03 실측: 198·199 대표를 크롬 없이 이 방식으로 끝냈다). 아래 크롬 ADF 왕복은 `적용 대상` 처럼 한 문단을 둘로 갈라야 할 때의 대안이다. (개정 전 문구) 절차는 함정 표의 **"큰 페이지 보존 수정 = 크롬 ADF 왕복"** 이 정본이다. 바꿀 ADF 노드만 `splice` 하고 나머지는 건드리지 않는다. 끝나면 그 페이지의 마커를 올리고 일지의 대기 줄을 **완료로 표시**한다.
 
 🔴 **사람이 적은 칸은 절대 덮지 않는다** — 표를 새로 만들지 말고 제자리에서 바꿀 칸만 바꾼다
 (2026-11-06 실측: 270·255 의 `사내 진행 상태`·`사내 일감` 에 실제 값이 있었다).
@@ -515,7 +551,7 @@ P2-3 에서 나온 **구간 내 신규 + 페이지 없음** 티켓마다 수행�
 | --- | --- | --- |
 | ① | `createConfluenceContent(contentType="page", parent={spaceId:"43843599", parentContentId:"334594056"}, title="<대표 제목>", body={format:"html", value:…})` | 이 시점의 본문은 **서두 + §1 속성·경과 + §2 + §3 + §4 + §5 + §6** 까지. 부록 링크는 아직 비어 있다 |
 | ② | 부록 A~D 를 각각 `parent={spaceId:"43843599", parentContentId:<대표 id>}` 로 생성 | 제목은 고정 넷. 첫 문단에 **대표로 돌아가는 링크**, 푸터에 `IMS-PATCH-SUB` |
-| ③ | ⭐ 대표의 **다섯 군데만** 채운다 — 📑 부록 표 네 칸 + 푸터 `IMS-SUBPAGES` 한 줄 | **크롬 ADF 왕복으로 그 다섯 노드만 갈아끼운다.** 본문을 다시 보내지 않는다(2026-11-07 실측: 대표가 약 20k 여서 통째 교체는 생길 이유가 없다). 크롬이 없는 세션이면 `getConfluenceContent(content_format="html", detail="full", draft=true)` → 교체 → `updateConfluenceContent`(받은 `snapshotToken`) 로 돌리고, 그럴 때는 받은 html 을 그대로 돌려주고 다섯 군데만 끼워넣는다 |
+| ③ | ⭐ 대표의 **다섯 군데만** 채운다 — 📑 부록 표 네 칸 + 푸터 `IMS-SUBPAGES` 한 줄 | **크롬 ADF 왕복으로 그 다섯 노드만 갈아끼운다.** 본문을 다시 보내지 않는다(2026-11-07 실측: 대표가 약 20k 여서 통째 교체는 생길 이유가 없다). ⭐ 2026-12-03 부터는 **MCP `edits` 로 그 다섯 노드만 `replaceNode` 한다**(크롬 불필요, P8-A0 의 확인 절차 포함) |
 
 > ⭐ **부록 링크는 📑 표 한 곳에만 둔다** (2026-11-07 실측, 199).
 >
@@ -654,7 +690,9 @@ IMS-RUN: 신규 N(하위 N장) · 갱신대기 N · 갱신완료 N(하위 N장) 
 > 199 를 만들자 백로그 12건이 거짓이 됐다. 둘 다 **그랩 가서 다시 읽어봐서야** 찾았다.
 > ⇒ **생산물을 만들기 전에 부모에서 그 티켓 키와 숫자를 `grep` 한다.**
 
-⭐ **부모 수정은 ADF 왕복이 기본이다.** 돌아진 칸만 `content` 를 갈아끼우면
+⭐ **2026-12-03 개정 — 부모 수정은 MCP 부분 수정(`edits`)이 기본이다.** 바꿀 칸의 문단만 `replaceNode` 로 보내면 보고서 매크로는 아예 전송되지 않는다 — 아래 ADF 왕복이 얻으려던 효과와 같고, 무인 실행에서도 된다. 크롬이 없다는 이유로 이 영역을 건너뛰지 않는다(2026-12-03 회차가 "부모 색인 영역은 이번에 고치지 않았다"고 건너뛰었다 — 규칙 위반이다). 고친 뒤 다시 읽어 `detailssummary` 매크로가 살아 있는지 본다.
+
+(개정 전 문구) ⭐ **부모 수정은 ADF 왕복이 기본이다.** 돌아진 칸만 `content` 를 갈아끼우면
 보고서 매크로를 **직렬화조차 하지 않는다** — 이 자리가 하루에 두 번 깨진 뒤
 얻은 결론이고, v21·v22 는 그 방식으로 한 번도 깨지지 않았다.
 
