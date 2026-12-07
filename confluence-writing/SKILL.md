@@ -1,5 +1,5 @@
 ---
-name: confluence-writing
+name: "confluence-writing"
 description: 'Confluence 페이지 작성·수정 시 쓰는 공용 규약 스킬 — 글쓰기 톤·구조·서식(헤더 H3 시작, 표는 html+셀 data-colwidth 폭 배분, blockquote 박스, SVG 다이어그램 첨부)과 MCP 발행·수정 메커니즘(첨부 있는 수정은 html 왕복 필수, 모든 수정은 허락+직전 fetch)의 정본. 대상 인스턴스는 사내 mobaseasec.atlassian.net(기본)과 개인 ljindong.atlassian.net TECH 스페이스(사용자가 "개인 위키", "TECH 스페이스" 등으로 지정 시). 사용자가 "컨플루언스 페이지 작성/수정", "위키 페이지", "Atlassian 페이지", "이 내용 컨플루언스에 올려줘", "그 페이지 고쳐줘" 등을 언급하거나 산출물이 Confluence 페이지인 모든 작업에서 반드시 사용하라. 다른 스킬(tech-research-to-confluence, arxml-analyzer 등)이 Confluence에 발행할 때도 본 스킬의 규약을 정본으로 따른다. markdown으로 첨부 있는 페이지를 왕복하면 이미지가 사라진다. SVG 작성 시 svg-creation 스킬 병용(사용자 드래그앤드롭 첨부). 외부 지식을 조사해 새 가이드를 만드는 요청은 tech-research-to-confluence 스킬을 먼저(기획·조사·목차 승인), 본 스킬은 그 작성·발행 단계를 담당. mobaseasec 신규 프로젝트 페이지 세트 개설은 confluence-project-page 스킬 담당. 단순 마크다운 문서나 외부 블로그엔 쓰지 않는다.'
 ---
 
@@ -18,7 +18,16 @@ Confluence 페이지를 **어떻게 쓰고 올릴까**의 정본 규약. 톤·�
 | **mobaseasec.atlassian.net** | **사내** | ⭐ **기본값** — 별도 언급 없으면 여기 |
 | **ljindong.atlassian.net** (TECH) | **개인** | 사용자가 지정 시: "개인 위키에", "TECH 스페이스에", "내 컨플루언스에" |
 
-- `getAccessibleAtlassianResources`로 대상 사이트가 연결돼 있는지 확인. 🔴 **2026-12-02 재연결 뒤에는 `mobaseasec` 만 연결돼 있다** — 개인 사이트 요청이면 사용자가 커넥터에서 개인 사이트를 다시 허용해야 한다고 알리고 멈춘다.
+- ⭐ **2026-12-07 부터 커넥터가 둘이다 — 사이트마다 커넥터가 다르다.** 같은 v2 서버를 계정별로 따로 연결했다(개인 쪽 URL `https://mcp.atlassian.com/v2/mcp?account=personal`). 도구 이름과 호출 방법은 양쪽이 똑같고 **접두사만 다르다**:
+
+| 사이트 | 커넥터 (claude.ai 이름) | 도구 접두사 | cloudId |
+| --- | --- | --- | --- |
+| mobaseasec.atlassian.net (사내) | `Atlassian MCP` | `mcp__…Atlassian_MCP__` (접미어 없음) | `37df4bda-5774-4df5-b131-5e67ab03a156` |
+| ljindong.atlassian.net (개인) | `Atlassian MCP 개인` | `mcp__…Atlassian_MCP-<서버ID>__` (예: `-54598ce5`) | `48fa62be-4d9c-4f5b-a96a-8eeae5219b66` |
+
+  - 사내 작업은 회사 커넥터, 개인 작업은 개인 커넥터 도구로 부른다. 다른 커넥터에 다른 사이트 cloudId 를 넣으면 `isn't explicitly granted` 로 거부된다 — 권한 문제가 아니라 **커넥터를 잘못 고른 것**이다.
+  - 접두사는 실행 환경(claude.ai·Claude Code)마다 다를 수 있다. 헷갈리면 양쪽 `getAccessibleAtlassianResources` 를 불러 어느 쪽이 어느 사이트인지 확인한다(로드는 ToolSearch).
+  - 개인 커넥터 도구가 세션에 없으면 "개인 커넥터가 이 세션에 연결돼 있지 않다"고 알리고 멈춘다.
 - ⭐ **도구 이름이 2026-12-02 에 바뀌었다** — `getConfluencePage`·`createConfluencePage`·`updateConfluencePage`·`getConfluencePageDescendants` 는 없다. 대응표와 새 호출 방법(`detail="full"`, `draft=true` 로 읽어 `snapshotToken` 받기, `contentType="page"`)은 `references/confluence-ops.md` §0 이 정본이다. 다른 스킬도 이 표를 따른다.
 - **스페이스·부모 페이지는 매번 확인** — 특히 사내는 스페이스가 여럿이므로 가정 금지. 개인은 TECH 기본.
 - mobaseasec **신규 프로젝트 페이지 세트 개설**은 `confluence-project-page` 스킬로 — 본 스킬은 기술 문서·일반 페이지.
@@ -44,7 +53,7 @@ Confluence 페이지를 **어떻게 쓰고 올릴까**의 정본 규약. 톤·�
 5. **본문 헤더는 H3부터.** H1(title 중복)·H2(과대) 금지 — 모든 페이지 예외 없음.
 6. **SVG는 `svg-creation` 스킬을 먼저 활성화**해 작성 (viewBox-only, 한글 폰트 스택). MCP 자동 첨부 불가 — 파일 제공 + 자리 표시 blockquote + 사용자 드래그앤드롭.
 7. **사용자 요청 없이 3레벨 이상 트리 금지.** 기본 2레벨, Part 묶음 페이지 금지, 대표 목차에 하드 링크 금지(명시 요청 시만).
-8. **인스턴스 혼동 금지.** 기본은 사내(mobaseasec), 개인(ljindong TECH)은 지정 시만.
+8. **인스턴스 혼동 금지.** 기본은 사내(mobaseasec), 개인(ljindong TECH)은 지정 시만. **커넥터도 사이트에 맞춰 고른다** (§1 표).
 
 ## 4. 세션 관리 (다중 페이지 발행 시)
 

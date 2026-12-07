@@ -1,6 +1,6 @@
 ---
-name: confluence-cross-site-copy
-description: 서로 다른 Confluence 사이트(인스턴스) 간에 페이지·폴더와 그 하위 트리를 첨부 이미지까지 복사하는 스킬. 개인 위키(ljindong.atlassian.net)와 사내 위키(mobaseasec.atlassian.net) 사이를 양방향으로 옮긴다. 사용자가 "컨플루언스 페이지 복사해줘", "개인 위키에서 회사로 옮겨줘", "회사 페이지를 개인 위키로", "이 페이지 하위까지 통째로 복사", "이 폴더 통째로 복사", "사이트 간 이관", "다른 컨플루언스로 옮기기", "이 페이지랑 하위 페이지 그대로 복사", "어제처럼 복사", "첨부 이미지도 가져와" 등을 언급하거나, 두 개의 Confluence URL을 주며 한쪽 내용을 다른 쪽에 만들어 달라고 하면 반드시 이 스킬을 사용하라. 소스와 타겟을 확인하고, MCP 승인 여부에 따라 읽기 경로(MCP / 브라우저 REST)와 쓰기 경로(MCP 발행 / 브라우저 클립보드 자동화)를 판정한 뒤 실행하며, 클립보드 경로에서는 SVG·PNG 첨부도 자동 복원한다. 같은 사이트 안에서의 복사는 Confluence 자체 "페이지 트리 복사" 기능이 더 나으므로 이 스킬 범위가 아니다. 새 문서를 작성하거나 기존 페이지를 편집하는 일반 작업도 이 스킬이 아니라 confluence-writing 담당이다.
+name: "confluence-cross-site-copy"
+description: 서로 다른 Confluence 사이트(인스턴스) 간에 페이지·폴더와 그 하위 트리를 첨부 이미지까지 복사하는 스킬. 개인 위키(ljindong.atlassian.net)와 사내 위키(mobaseasec.atlassian.net) 사이를 양방향으로 옮긴다. 사용자가 "컨플루언스 페이지 복사해줘", "개인 위키에서 회사로 옮겨줘", "회사 페이지를 개인 위키로", "이 페이지 하위까지 통째로 복사", "이 폴더 통째로 복사", "사이트 간 이관", "다른 컨플루언스로 옮기기", "이 페이지랑 하위 페이지 그대로 복사", "어제처럼 복사", "첨부 이미지도 가져와" 등을 언급하거나, 두 개의 Confluence URL을 주며 한쪽 내용을 다른 쪽에 만들어 달라고 하면 반드시 이 스킬을 사용하라. 소스와 타겟을 확인하고, 사이트별 MCP 커넥터(회사·개인) 연결 여부와 첨부 유무에 따라 읽기 경로(MCP / 브라우저 REST)와 쓰기 경로(MCP 발행 / 브라우저 클립보드 자동화)를 판정한 뒤 실행하며, 클립보드 경로에서는 SVG·PNG 첨부도 자동 복원한다. 같은 사이트 안에서의 복사는 Confluence 자체 "페이지 트리 복사" 기능이 더 나으므로 이 스킬 범위가 아니다. 새 문서를 작성하거나 기존 페이지를 편집하는 일반 작업도 이 스킬이 아니라 confluence-writing 담당이다.
 ---
 
 # Confluence Cross-Site Copy
@@ -11,12 +11,19 @@ description: 서로 다른 Confluence 사이트(인스턴스) 간에 페이지·
 
 | | 읽기 | 쓰기 |
 | --- | --- | --- |
-| MCP 승인된 사이트 | ⭕ `getConfluenceContent` | ⭕ `createConfluenceContent` |
-| MCP 미승인 사이트 | ⭕ 브라우저 REST (`?expand=body.storage`) | ⭕ 브라우저 클립보드 자동화 (경로 C) |
+| MCP 연결된 사이트 | ⭕ `getConfluenceContent` | ⭕ `createConfluenceContent` |
+| MCP 미연결 사이트 | ⭕ 브라우저 REST (`?expand=body.storage`) | ⭕ 브라우저 클립보드 자동화 (경로 C) |
 
 > ⭐ **도구 이름이 2026-12-02 에 바뀌었다.** `getConfluencePage`·`createConfluencePage`·`updateConfluencePage`·`getConfluencePageDescendants`·`searchConfluenceUsingCql` 는 없다. 대응표와 새 호출 방법은 `confluence-writing` 스킬 `references/confluence-ops.md` §0 이 정본이다.
 >
-> 🔴 **2026-12-02 재연결 뒤 MCP 승인 사이트는 `mobaseasec` 하나뿐이다.** 개인 `ljindong.atlassian.net` 은 지금 미승인 쪽(경로 B·C)으로 판정된다.
+> ⭐ **2026-12-07 부터 두 사이트 모두 MCP 로 연결돼 있다 — 커넥터가 사이트마다 따로다.** 읽기는 소스 사이트의 커넥터로, 쓰기는 타겟 사이트의 커넥터로 부른다. 한 페이지를 옮길 때 두 커넥터를 번갈아 쓰는 것이 정상이다.
+>
+> | 사이트 | 커넥터 (claude.ai 이름) | 도구 접두사 | cloudId |
+> | --- | --- | --- | --- |
+> | mobaseasec.atlassian.net (사내) | `Atlassian MCP` | `mcp__…Atlassian_MCP__` (접미어 없음) | `37df4bda-5774-4df5-b131-5e67ab03a156` |
+> | ljindong.atlassian.net (개인) | `Atlassian MCP 개인` | `mcp__…Atlassian_MCP-<서버ID>__` (예: `-54598ce5`) | `48fa62be-4d9c-4f5b-a96a-8eeae5219b66` |
+>
+> 다른 커넥터에 다른 사이트 cloudId 를 넣으면 `isn't explicitly granted` 로 거부된다 — 커넥터를 잘못 고른 것이다. 접두사·cloudId 정본은 `confluence-writing` `confluence-ops.md` §0.
 
 > ⭐ **경로 C(클립보드)가 서식 충실도가 더 높다.** 같은 Confluence끼리는 에디터 클립보드가 내부 문서 포맷을 그대로 실어 나르므로 패널·형광펜·코드블록이 번역 없이 넘어간다. 그리고 **첨부 이미지(SVG·PNG)도 경로 C에서는 자동 복원된다** — "첨부는 사용자가 직접"이라는 옛 전제는 틀렸다. `references/clipboard-automation.md` §5.
 
@@ -25,8 +32,8 @@ description: 서로 다른 Confluence 사이트(인스턴스) 간에 페이지·
 ## 1단계 — 경로 판정 (가장 먼저, 예외 없음)
 
 ```
-getAccessibleAtlassianResources 호출
-  ├ 타겟 사이트가 목록에 있나?
+회사·개인 커넥터 각각 getAccessibleAtlassianResources 호출 (세션에 있는 쪽만)
+  ├ 타겟 사이트가 어느 커넥터 목록에 있나?
   │    있음 → 쓰기: MCP (경로 A/B로 읽어 변환 후 발행) — 단, 첨부가 있으면 경로 C 권장
   │    없음 → 쓰기: 브라우저 클립보드 (경로 C) — 중단하지 않는다
   └ 소스 사이트가 목록에 있나?
@@ -34,7 +41,10 @@ getAccessibleAtlassianResources 호출
        없음 → 읽기: 브라우저 (references/access-routing.md)
 ```
 
-토큰은 **계정 하나** 기준이며 그 계정이 멤버인 사이트만 뜬다. 회사 계정(예: jdlee@mobaseasec.com)으로 인증돼 있으면 개인 사이트는 안 보이는 것이 정상이고, 커넥터를 개인 계정으로 재연결하면 반대로 회사 사이트가 사라진다. 양쪽을 MCP로 보려면 한 계정이 양쪽 멤버여야 한다(개인 사이트에 회사 계정 초대 — 관리형 계정이면 회사가 통제한다는 점만 알리고 판단은 사용자 몫). 사용자가 "ljindong도 MCP 되나요?"라고 물으면 이 구조를 설명하고, 안 하겠다고 하면 경로 C로 그대로 간다.
+토큰은 **계정 하나** 기준이며 그 계정이 멤버인 사이트만 뜬다. 그래서 회사 계정 커넥터(`Atlassian MCP`)는 mobaseasec 만, 개인 계정 커넥터(`Atlassian MCP 개인`)는 ljindong 만 본다(2026-12-07 실측). 개인 커넥터가 세션에 없으면(다른 환경·연결 해제) 개인 사이트는 미연결로 판정하고 경로 B·C 로 간다 — 중단하지 않는다.
+
+- **두 사이트 모두 MCP면** 기본은 경로 A(MCP 읽기 → 변환 → MCP 쓰기)다. 단 **본문에 첨부 이미지가 있으면 경로 C 를 권한다** — MCP 에는 업로드 수단이 없다. 이미지 없는 페이지는 MCP, 있는 페이지는 C 로 섞어도 된다(사용자에게 페이지별 경로를 표로 보여준다).
+- 브라우저(경로 B·C)를 쓰려면 MCP 로 되는데도 브라우저를 쓰는 이유(첨부 복원)를 먼저 설명하고 승인을 받는다.
 
 - URL 형태: 페이지 `…/pages/<pageId>/<슬러그>`, 폴더 `…/folder/<folderId>`. **URL 슬러그는 제목이 아니다** — 실제 제목은 API·`document.title`로 읽는다.
 - 소스가 **폴더**면 옛 `getConfluencePageDescendants`는 404였다. 새 `getConfluenceContentDescendants` 는 설명상 폴더도 받는다(2026-12-02 미실측). 먼저 그것으로 시도하고, 안 되면 `searchConfluence`로 `parent = <folderId> AND type = page`를 조회해 직계를 얻고, 각 페이지에 descendants를 건다.
@@ -118,7 +128,7 @@ getAccessibleAtlassianResources 호출
 
 ## 🚫 사고 방지 규칙
 
-1. **경로 판정이 먼저.** 승인 여부에 따라 선택지가 달라진다.
+1. **경로 판정이 먼저.** 연결 여부와 첨부 유무에 따라 선택지가 달라진다. **읽기는 소스 커넥터, 쓰기는 타겟 커넥터** — 섞어 부르지 않는다.
 2. **소스 URL이 폴더면 타겟에도 폴더부터.** 내용물만 쏟지 않는다.
 3. **경로 C 발행은 사용자 확인 또는 사용자가 준 일괄 승인 아래서만.** 검증 실패 상태로는 누르지 않는다.
 4. **기존 페이지 수정은 별도 허락 + 직전 fetch.** (`confluence-writing` §4)

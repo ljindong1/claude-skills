@@ -8,9 +8,10 @@ getAccessibleAtlassianResources()
 ```
 
 - `id`가 cloudId다. 이후 모든 MCP 호출에 쓴다.
-- 사이트 호스트를 cloudId 자리에 그대로 넣어도 동작하는 경우가 있으나, **미승인 사이트는 다음과 같이 거부된다**:
+- ⭐ **2026-12-07 부터 커넥터가 둘이다** — 회사 `Atlassian MCP`(mobaseasec 만), 개인 `Atlassian MCP 개인`(ljindong 만). 위 호출을 **커넥터마다 따로** 해서 어느 쪽이 어느 사이트인지 확인한다. 도구 이름은 같고 접두사만 다르다(개인 쪽은 `Atlassian_MCP-<서버ID>`). 정본 표는 `confluence-writing` `confluence-ops.md` §0.
+- 사이트 호스트를 cloudId 자리에 그대로 넣어도 동작하지만, **그 커넥터에 없는 사이트는 다음과 같이 거부된다**:
   `Cloud id: 48fa62be-... isn't explicitly granted by the user.`
-- 이 오류는 권한 부족이 아니라 **승인 목록에 없다**는 뜻이다. 사용자에게 그렇게 설명한다.
+- 이 오류는 권한 부족이 아니라 **다른 커넥터의 사이트**라는 뜻이다. 반대편 커넥터로 다시 부른다. 반대편 커넥터가 세션에 없을 때만 경로 B·C 로 간다.
 
 ## 2. URL 파싱
 
@@ -21,7 +22,7 @@ https://<host>/wiki/spaces/<SPACEKEY>/pages/<pageId>/<제목슬러그>
 
 짧은 링크(`/wiki/x/AbCdEf`)를 받았다면 그 인코딩 부분을 pageId 자리에 넣어도 MCP가 해석한다.
 
-## 3. 경로 A — MCP 읽기 (소스가 승인된 경우)
+## 3. 경로 A — MCP 읽기 (소스가 MCP 로 연결된 경우 — 소스 사이트의 커넥터로 부른다)
 
 ```
 getConfluenceContent(cloudId, content_id: pageId, content_format: "html", detail: "full")
@@ -32,7 +33,7 @@ executeRead(name: "getConfluenceContentDescendants", cloudId, inputs: {contentId
 
 `content_format: "html"`로 받으면 MCP HTML 형식 그대로라 변환 부담이 적다. 단 첨부 `<figure>` 참조는 타겟 사이트에서 무효다 (§5).
 
-## 4. 경로 B — 브라우저 읽기 (소스가 미승인인 경우)
+## 4. 경로 B — 브라우저 읽기 (소스 커넥터가 세션에 없는 경우)
 
 Claude in Chrome으로 소스 사이트의 REST 엔드포인트를 열어 읽는다. 사용자가 이미 그 사이트에 로그인돼 있으므로 쿠키로 인증된다.
 

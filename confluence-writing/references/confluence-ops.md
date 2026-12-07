@@ -23,7 +23,17 @@ Atlassian MCP(`createConfluenceContent` / `updateConfluenceContent` / `getConflu
 - **`showConfluenceEditor`** 는 도구 설명이 권하더라도 부르지 않는다. 사용자가 편집 화면을 원할 때만 부른다.
 - ⭐ **부분 수정(`edits`)이 기존 페이지 수정의 기본이다** (2026-12-03 실측 → §0.1). `updateConfluenceContent` 에 `body` 대신 `edits` 를 주면 **바꾼 노드만 바뀌고 나머지는 서버가 그대로 둔다.** 본문 전체를 다시 보내는 방식은 구조를 갈아엎을 때만 쓴다.
 - **무인 실행(`run.cmd`)의 허용 목록**도 새 이름으로 적어야 한다. 옛 이름이 남아 있으면 Confluence 호출이 전부 자동 거부된다. 그래도 종료 코드는 0 으로 끝난다(ecody-ecm-monitor 2026-12-02 실측). 두 모니터링 스킬의 `run.cmd` 는 2026-12-03 부터 결과 JSON 의 `permission_denials` 를 보고 종료 코드 5 로 바꾼다.
-- 🔴 **2026-12-02 재연결 뒤 접근되는 사이트는 `mobaseasec` 하나뿐이다.** `getAccessibleAtlassianResources` 결과에 개인 `ljindong.atlassian.net` 이 없다. 개인 TECH 스페이스에 쓰려면, 사용자가 커넥터 승인 화면에서 개인 사이트도 다시 허용해야 한다. 그 전에는 개인 사이트 요청을 받으면 "커넥터에 개인 사이트가 연결돼 있지 않다"고 알리고 멈춘다.
+- ⭐ **2026-12-07 부터 커넥터가 둘이다.** OAuth 는 계정 하나에 사이트 하나만 보이므로, 개인 계정용 커넥터를 따로 추가했다(URL `https://mcp.atlassian.com/v2/mcp?account=personal` — 회사와 똑같은 URL 은 claude.ai 가 중복으로 막아서 구분용 파라미터를 붙였다). 위 표의 도구 이름·호출 방법은 양쪽이 같고 **접두사만 다르다**:
+
+| 사이트 | 커넥터 (claude.ai 이름) | 도구 접두사 | cloudId |
+| --- | --- | --- | --- |
+| mobaseasec.atlassian.net (사내) | `Atlassian MCP` | `mcp__…Atlassian_MCP__` (접미어 없음) | `37df4bda-5774-4df5-b131-5e67ab03a156` |
+| ljindong.atlassian.net (개인) | `Atlassian MCP 개인` | `mcp__…Atlassian_MCP-<서버ID>__` (예: `-54598ce5`) | `48fa62be-4d9c-4f5b-a96a-8eeae5219b66` |
+
+  - 사이트 호스트로 커넥터를 고른다. 다른 커넥터에 다른 사이트 cloudId 를 넣으면 `isn't explicitly granted` 로 거부된다.
+  - 접두사가 헷갈리면 양쪽 `getAccessibleAtlassianResources` 를 불러 확인한다(2026-12-07 실측: 회사 → mobaseasec 만, 개인 → ljindong 만).
+  - 개인 커넥터 도구가 세션에 없으면 "개인 커넥터가 연결돼 있지 않다"고 알리고 멈춘다.
+  - 무인 실행의 허용 목록에 개인 사이트 작업을 넣을 때는 개인 커넥터 접두사로 따로 적어야 한다.
 
 ### 0.1 부분 수정 (`edits`) ⭐ 실측 2026-12-03
 
@@ -75,7 +85,7 @@ Atlassian MCP(`createConfluenceContent` / `updateConfluenceContent` / `getConflu
 | **mobaseasec.atlassian.net** | **사내** Confluence | ⭐ **기본값** — 별도 언급 없으면 여기에 발행 |
 | **ljindong.atlassian.net** (TECH 스페이스) | **개인** Confluence | 사용자가 지정할 때만: "개인 위키에", "TECH 스페이스에", "내 컨플루언스에" |
 
-- 작업 시작 시 `getAccessibleAtlassianResources`로 대상 인스턴스가 목록에 있는지 확인한다. cloudId 자리에는 호스트명(`mobaseasec.atlassian.net`)을 그대로 넣어도 된다. 목록에 없는 사이트는 쓸 수 없다(§0 마지막 줄).
+- 작업 시작 시 대상 사이트에 맞는 커넥터를 고르고(§0 커넥터 표), 그 커넥터의 `getAccessibleAtlassianResources`로 사이트가 목록에 있는지 확인한다. cloudId 자리에는 호스트명(`mobaseasec.atlassian.net`)을 그대로 넣어도 된다.
 - **스페이스·부모 페이지는 매번 확인**한다 — 특히 사내(mobaseasec)는 스페이스가 여럿이므로 어느 스페이스/부모 밑에 둘지 가정하지 않는다. 개인은 TECH 스페이스가 기본.
 - mobaseasec **신규 프로젝트 페이지 세트 개설**은 본 스킬이 아니라 `confluence-project-page` 스킬 담당 — 본 스킬은 기술 문서·일반 페이지 작성.
 - `updateConfluenceContent`의 `body`는 페이지 전체 본문이다. 일부만 보내면 나머지가 사라진다. 일부만 고칠 때는 `body` 가 아니라 `edits` 를 쓴다(§0.1).
