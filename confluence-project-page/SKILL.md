@@ -96,7 +96,11 @@ mobaseasec Confluence 의 **내부 프로젝트** 영역에 신규 프로젝트�
 
 필요한 MCP 도구는 deferred 상태일 수 있다. 호출 전 `tool_search` 로 로드한다:
 `createConfluenceContent`, `getConfluenceContent`, `updateConfluenceContent`,
-`getAccessibleAtlassianResources`, `executeRead`, `executeWrite` (전체 이름은 `mcp__claude_ai_Atlassian_MCP__…`).
+`getAccessibleAtlassianResources`, `executeRead`, `executeWrite`.
+전체 이름의 접두사는 **사내 mobaseasec 에 닿는 커넥터** 것을 쓴다. 접두사는 고정값이 아니다 —
+2026-12-08 Claude Code 실측으로 사내는 `mcp__claude_ai_Atlassian_MCP_2__…`, `MCP__` 는 개인 사이트였다(12-07 까지는 반대).
+`isn't explicitly granted` 가 나면 다른 접두사로 다시 부른다. 고르는 규칙은 `confluence-writing` 의
+`references/confluence-ops.md` §0 커넥터 표가 정본이다.
 
 > ⭐ **도구 이름이 2026-12-02 에 바뀌었다.** `createConfluencePage`·`getConfluencePage`·`updateConfluencePage`·
 > `getConfluencePageDescendants` 는 없다. 대응표와 새 호출 방법은 `confluence-writing` 스킬의

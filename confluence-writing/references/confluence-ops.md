@@ -4,7 +4,7 @@ Atlassian MCP(`createConfluenceContent` / `updateConfluenceContent` / `getConflu
 
 ## 0. 도구 이름과 호출 방법 (2026-12-02 기준) ⭐ 정본
 
-사용자가 Atlassian 커넥터를 V2 로 다시 연결하면서(2026-12-01~02) 도구 이름과 호출 방법이 바뀌었다. **다른 스킬의 Confluence 호출도 이 표가 정본이다.** 옛 이름은 더 이상 없다. 도구 전체 이름은 `mcp__claude_ai_Atlassian_MCP__<이름>` 이다(옛 접두사 `mcp__claude_ai_Atlassian__` 는 없어졌다).
+사용자가 Atlassian 커넥터를 V2 로 다시 연결하면서(2026-12-01~02) 도구 이름과 호출 방법이 바뀌었다. **다른 스킬의 Confluence 호출도 이 표가 정본이다.** 옛 이름은 더 이상 없다. 도구 전체 이름은 `<커넥터 접두사><이름>` 이다(옛 접두사 `mcp__claude_ai_Atlassian__` 는 없어졌다). 접두사는 사이트마다 다르고 바뀌기도 한다 — 아래 커넥터 표와 그 규칙을 따른다.
 
 | 하는 일 | 옛 이름 (없음) | 지금 쓰는 것 |
 | --- | --- | --- |
@@ -25,15 +25,16 @@ Atlassian MCP(`createConfluenceContent` / `updateConfluenceContent` / `getConflu
 - **무인 실행(`run.cmd`)의 허용 목록**도 새 이름으로 적어야 한다. 옛 이름이 남아 있으면 Confluence 호출이 전부 자동 거부된다. 그래도 종료 코드는 0 으로 끝난다(ecody-ecm-monitor 2026-12-02 실측). 두 모니터링 스킬의 `run.cmd` 는 2026-12-03 부터 결과 JSON 의 `permission_denials` 를 보고 종료 코드 5 로 바꾼다.
 - ⭐ **2026-12-07 부터 커넥터가 둘이다.** OAuth 는 계정 하나에 사이트 하나만 보이므로, 개인 계정용 커넥터를 따로 추가했다(URL `https://mcp.atlassian.com/v2/mcp?account=personal` — 회사와 똑같은 URL 은 claude.ai 가 중복으로 막아서 구분용 파라미터를 붙였다). 위 표의 도구 이름·호출 방법은 양쪽이 같고 **접두사만 다르다**:
 
-| 사이트 | 커넥터 (claude.ai 이름) | 도구 접두사 | cloudId |
+| 사이트 | cloudId | Claude Code 접두사 (2026-12-08 실측) | claude.ai 접두사 (2026-12-07 기록) |
 | --- | --- | --- | --- |
-| mobaseasec.atlassian.net (사내) | `Atlassian MCP` | `mcp__…Atlassian_MCP__` (접미어 없음) | `37df4bda-5774-4df5-b131-5e67ab03a156` |
-| ljindong.atlassian.net (개인) | `Atlassian MCP 개인` | `mcp__…Atlassian_MCP-<서버ID>__` (예: `-54598ce5`) | `48fa62be-4d9c-4f5b-a96a-8eeae5219b66` |
+| mobaseasec.atlassian.net (사내) | `37df4bda-5774-4df5-b131-5e67ab03a156` | `mcp__claude_ai_Atlassian_MCP_2__` | `mcp__…Atlassian_MCP__` (접미어 없음) |
+| ljindong.atlassian.net (개인) | `48fa62be-4d9c-4f5b-a96a-8eeae5219b66` | `mcp__claude_ai_Atlassian_MCP__` | `mcp__…Atlassian_MCP-<서버ID>__` (예: `-54598ce5`) |
 
-  - 사이트 호스트로 커넥터를 고른다. 다른 커넥터에 다른 사이트 cloudId 를 넣으면 `isn't explicitly granted` 로 거부된다.
-  - 접두사가 헷갈리면 양쪽 `getAccessibleAtlassianResources` 를 불러 확인한다(2026-12-07 실측: 회사 → mobaseasec 만, 개인 → ljindong 만).
+  - ⭐ **접두사는 고정값이 아니다 — 사이트(cloudId)로 고른다.** 2026-12-08 Claude Code 에서 사내와 개인의 접두사가 뒤바뀌었다(12-07 까지 `MCP__` = 사내, 12-08 부터 `MCP__` = 개인·`MCP_2__` = 사내). 허용 목록에 `MCP__` 만 있던 무인 작업 세 개(ECM·IMS·Redmine)가 모두 Confluence 에 쓰지 못했다. 표는 마지막 확인값일 뿐이다.
+  - 다른 커넥터에 다른 사이트 cloudId 를 넣으면 `isn't explicitly granted` 로 거부된다. 그 오류가 나면 **다른 접두사로 같은 호출을 한 번 더 한다** — 둘 다 실패해야 진짜 실패다.
+  - 대화형 세션에서 확신이 없으면 양쪽 `getAccessibleAtlassianResources` 를 불러 확인한다(2026-12-08 실측: `MCP_2__` → mobaseasec 만, `MCP__` → ljindong 만).
   - 개인 커넥터 도구가 세션에 없으면 "개인 커넥터가 연결돼 있지 않다"고 알리고 멈춘다.
-  - 무인 실행의 허용 목록에 개인 사이트 작업을 넣을 때는 개인 커넥터 접두사로 따로 적어야 한다.
+  - **무인 실행(`run.cmd`) 허용 목록에는 Atlassian 도구를 두 접두사 모두로 적는다.** 커넥터는 자기 사이트에만 닿으므로 둘 다 허용해도 다른 사이트에 쓰일 일은 없다. `getAccessibleAtlassianResources` 는 허용 목록에 없으니 무인 회차에서는 부르지 말고 위 "다른 접두사로 한 번 더" 규칙을 쓴다(2026-12-08 Redmine 회차가 이 확인 도구를 부르다 거부돼 멈췄다).
 
 ### 0.1 부분 수정 (`edits`) ⭐ 실측 2026-12-03
 

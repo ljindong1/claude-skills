@@ -20,13 +20,14 @@ Confluence 페이지를 **어떻게 쓰고 올릴까**의 정본 규약. 톤·�
 
 - ⭐ **2026-12-07 부터 커넥터가 둘이다 — 사이트마다 커넥터가 다르다.** 같은 v2 서버를 계정별로 따로 연결했다(개인 쪽 URL `https://mcp.atlassian.com/v2/mcp?account=personal`). 도구 이름과 호출 방법은 양쪽이 똑같고 **접두사만 다르다**:
 
-| 사이트 | 커넥터 (claude.ai 이름) | 도구 접두사 | cloudId |
+| 사이트 | cloudId | Claude Code 접두사 (2026-12-08 실측) | claude.ai 접두사 (2026-12-07 기록) |
 | --- | --- | --- | --- |
-| mobaseasec.atlassian.net (사내) | `Atlassian MCP` | `mcp__…Atlassian_MCP__` (접미어 없음) | `37df4bda-5774-4df5-b131-5e67ab03a156` |
-| ljindong.atlassian.net (개인) | `Atlassian MCP 개인` | `mcp__…Atlassian_MCP-<서버ID>__` (예: `-54598ce5`) | `48fa62be-4d9c-4f5b-a96a-8eeae5219b66` |
+| mobaseasec.atlassian.net (사내) | `37df4bda-5774-4df5-b131-5e67ab03a156` | `mcp__claude_ai_Atlassian_MCP_2__` | `mcp__…Atlassian_MCP__` (접미어 없음) |
+| ljindong.atlassian.net (개인) | `48fa62be-4d9c-4f5b-a96a-8eeae5219b66` | `mcp__claude_ai_Atlassian_MCP__` | `mcp__…Atlassian_MCP-<서버ID>__` (예: `-54598ce5`) |
 
-  - 사내 작업은 회사 커넥터, 개인 작업은 개인 커넥터 도구로 부른다. 다른 커넥터에 다른 사이트 cloudId 를 넣으면 `isn't explicitly granted` 로 거부된다 — 권한 문제가 아니라 **커넥터를 잘못 고른 것**이다.
-  - 접두사는 실행 환경(claude.ai·Claude Code)마다 다를 수 있다. 헷갈리면 양쪽 `getAccessibleAtlassianResources` 를 불러 어느 쪽이 어느 사이트인지 확인한다(로드는 ToolSearch).
+  - ⭐ **접두사는 고정값이 아니다 — 사이트(cloudId)로 고른다.** 접두사는 실행 환경마다 다르고, 같은 환경에서도 바뀐다. 2026-12-08 Claude Code 에서는 사내와 개인의 접두사가 하루 만에 뒤바뀌어(`MCP__` 가 개인을 가리키게 됨) 무인 예약 작업 세 개의 Confluence 호출이 모두 막혔다. 위 표는 마지막으로 확인한 값일 뿐이다.
+  - 사내 작업은 사내 사이트에 닿는 커넥터, 개인 작업은 개인 사이트에 닿는 커넥터로 부른다. 다른 커넥터에 다른 사이트 cloudId 를 넣으면 `isn't explicitly granted` 로 거부된다 — 권한 문제가 아니라 **커넥터를 잘못 고른 것**이다. 그 오류가 나면 다른 접두사로 같은 호출을 한 번 더 한다.
+  - 어느 쪽인지 확신이 없으면 작업 시작 때 양쪽 `getAccessibleAtlassianResources` 를 불러 확인한다(로드는 ToolSearch). 무인 실행은 이 도구가 허용 목록에 없으니, 대신 "not granted 면 다른 접두사로" 규칙을 쓰고 `run.cmd` 허용 목록에는 두 접두사를 모두 넣는다.
   - 개인 커넥터 도구가 세션에 없으면 "개인 커넥터가 이 세션에 연결돼 있지 않다"고 알리고 멈춘다.
 - ⭐ **도구 이름이 2026-12-02 에 바뀌었다** — `getConfluencePage`·`createConfluencePage`·`updateConfluencePage`·`getConfluencePageDescendants` 는 없다. 대응표와 새 호출 방법(`detail="full"`, `draft=true` 로 읽어 `snapshotToken` 받기, `contentType="page"`)은 `references/confluence-ops.md` §0 이 정본이다. 다른 스킬도 이 표를 따른다.
 - **스페이스·부모 페이지는 매번 확인** — 특히 사내는 스페이스가 여럿이므로 가정 금지. 개인은 TECH 기본.
