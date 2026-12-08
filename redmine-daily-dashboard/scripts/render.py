@@ -113,7 +113,10 @@ def render(data, commentary=None):
 
     open_list = D.open_issues(issues)
     closed_recent = D.recent_closed(issues)
-    due_count = len(att["overdue"]) + len(att["due_soon"])
+    # 초과와 임박은 따로 센다. 둘을 합쳐 '마감 임박'으로 쓰면 이미 지난 건이
+    # 곧 닥칠 건처럼 읽힌다(2026-12-08: 초과 2·임박 0 이 "마감 임박 2건"으로 나왔다).
+    overdue_count = len(att["overdue"])
+    due_soon_count = len(att["due_soon"])
     change_count = len(dlt["events"])
 
     out = []
@@ -126,7 +129,8 @@ def render(data, commentary=None):
         change_text = f"오늘 변화 <strong>{change_count}</strong>건"
     out.append(
         f"<p>미해결 <strong>{len(open_list)}</strong>건 · {change_text} · "
-        f"마감 임박 <strong>{due_count}</strong>건</p>"
+        f"마감 초과 <strong>{overdue_count}</strong>건 · "
+        f"마감 임박 <strong>{due_soon_count}</strong>건</p>"
     )
 
     # ── 오늘의 변화 ────────────────────────────────────────────────
