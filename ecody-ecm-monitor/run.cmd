@@ -42,14 +42,18 @@ set LOG=logs\run-%YM%.log
 echo.>> "%LOG%"
 echo ===== %NOW% RUN START =====>> "%LOG%"
 
-REM Atlassian tool names follow the connector re-added on 2026-12 (V2):
+REM Atlassian tools are allowed under BOTH connector prefixes, MCP__ and
+REM MCP_2__. On 2026-12-08 the prefixes swapped (MCP__ became the personal
+REM site, MCP_2__ the company mobaseasec) and every Confluence call failed.
+REM Each connector only reaches its own site, so allowing both is safe.
+REM Tool names follow the connector re-added on 2026-12 (V2):
 REM mcp__claude_ai_Atlassian_MCP__*. The old names (mcp__claude_ai_Atlassian__
 REM getConfluencePage etc.) no longer exist; an allow list with old names
 REM silently denies every Confluence call. executeRead runs the page-tree
 REM listing (getConfluenceContentDescendants) and getContentFormatGuide.
 claude -p "/ecody-ecm-monitor" ^
   --permission-mode acceptEdits ^
-  --allowedTools "Bash(python *),PowerShell(python *),Read,Write,ToolSearch,mcp__claude_ai_Atlassian_MCP__getConfluenceContent,mcp__claude_ai_Atlassian_MCP__createConfluenceContent,mcp__claude_ai_Atlassian_MCP__updateConfluenceContent,mcp__claude_ai_Atlassian_MCP__searchConfluence,mcp__claude_ai_Atlassian_MCP__executeRead,mcp__claude_ai_Atlassian_MCP__discover" ^
+  --allowedTools "Bash(python *),PowerShell(python *),Read,Write,ToolSearch,mcp__claude_ai_Atlassian_MCP__getConfluenceContent,mcp__claude_ai_Atlassian_MCP_2__getConfluenceContent,mcp__claude_ai_Atlassian_MCP__createConfluenceContent,mcp__claude_ai_Atlassian_MCP_2__createConfluenceContent,mcp__claude_ai_Atlassian_MCP__updateConfluenceContent,mcp__claude_ai_Atlassian_MCP_2__updateConfluenceContent,mcp__claude_ai_Atlassian_MCP__searchConfluence,mcp__claude_ai_Atlassian_MCP_2__searchConfluence,mcp__claude_ai_Atlassian_MCP__executeRead,mcp__claude_ai_Atlassian_MCP_2__executeRead,mcp__claude_ai_Atlassian_MCP__discover,mcp__claude_ai_Atlassian_MCP_2__discover" ^
   --permission-prompts none ^
   --output-format json > "logs\last-run.json" 2>&1
 

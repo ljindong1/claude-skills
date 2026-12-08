@@ -118,7 +118,17 @@ python "$SKILLDIR/scripts/collect.py" --notes 47629  # 이슈 코멘트 (P4 해�
 
 ### 절차
 
-1. `mcp__claude_ai_Atlassian_MCP__getConfluenceContent`
+**커넥터 고르기.** Atlassian 커넥터가 둘 있다 — 도구 접두사 `mcp__claude_ai_Atlassian_MCP__` 와
+`mcp__claude_ai_Atlassian_MCP_2__`. 둘 중 하나만 사내 `mobaseasec`
+(cloudId `37df4bda-5774-4df5-b131-5e67ab03a156`)에 닿고, **어느 쪽인지는 바뀐다**
+(2026-12-07 까지 `MCP__`, 12-08 부터 `MCP_2__`). 아래 `<접두사>` 자리에 쓸 쪽은 이렇게 정한다:
+
+- 1번 호출을 `MCP_2__` 로 먼저 한다. *"Cloud id … isn't explicitly granted"* 가 나면 같은 인자로
+  `MCP__` 에 한 번 더 한다. 성공한 쪽을 5번까지 그대로 쓴다.
+- 둘 다 실패해야 발행 실패다. `getAccessibleAtlassianResources` 로 확인하려 들지 않는다 —
+  무인 허용 목록에 없어 거부되고, 거부는 run.cmd 가 종료 코드 5 로 바꾼다.
+
+1. `<접두사>getConfluenceContent`
    — `cloudId`, `content_id: "328237106"`, **`content_format: "html"`, `detail: "full"`, `draft: true`**.
    응답의 `snapshotToken` 을 기억한다. `detail` 을 빼면 본문 없이 요약만 온다.
 2. 받은 body 를 세 토막으로 나눈다:
@@ -127,7 +137,7 @@ python "$SKILLDIR/scripts/collect.py" --notes 47629  # 이슈 코멘트 (P4 해�
 3. `state/latest-fragment.html` + 보존 구간을 이어 붙인다.
    보존 구간은 **한 글자도 고치지 않는다** — `data-local-id`, `data-parameters` 포함.
 4. **사용자에게 미리보기를 제시하고 승인을 받는다** (무인 실행은 §5 예외).
-5. `mcp__claude_ai_Atlassian_MCP__updateConfluenceContent`
+5. `<접두사>updateConfluenceContent` (1번에서 성공한 커넥터)
    — `contentId: "328237106"`, `body: {format: "html", value: …}`, `snapshotToken`,
    `versionMessage: "일일 대시보드 YYYY-MM-DD"`. `draft` 는 넣지 않는다(넣으면 발행되지 않는다).
 6. 응답이 성공인지 확인한다. `snapshot_stale` 이면 1번부터 한 번만 다시 한다.
@@ -145,12 +155,19 @@ python "$SKILLDIR/scripts/collect.py" --notes 47629  # 이슈 코멘트 (P4 해�
 ```
 claude -p "/redmine-daily-dashboard"
   --permission-mode acceptEdits
-  --allowedTools "Bash(python *),Read,Write,mcp__claude_ai_Atlassian_MCP__getConfluenceContent,mcp__claude_ai_Atlassian_MCP__updateConfluenceContent,mcp__claude_ai_Atlassian_MCP__executeRead,mcp__claude_ai_Atlassian_MCP__discover"
+  --allowedTools "Bash(python *),Read,Write,<아래 Atlassian 도구 4종 x 접두사 2종>"
   --permission-prompts none
   --output-format json
 ```
 
 - MCP 도구 이름은 2026-12-02 에 바뀌었다. 사용자가 Atlassian 커넥터를 V2 로 다시 연결하면서 `mcp__claude_ai_Atlassian__getConfluencePage` 같은 옛 이름이 없어졌다. 허용 목록에 옛 이름이 남아 있으면 무인 실행에서는 Confluence 호출이 모두 거부된다. 그래도 종료 코드는 0 으로 끝난다. 커넥터가 다시 바뀌면 `run.cmd` 와 이 절을 함께 고친다.
+- Atlassian 도구는 `getConfluenceContent`·`updateConfluenceContent`·`executeRead`·`discover` 네 개를
+  **두 접두사(`mcp__claude_ai_Atlassian_MCP__`, `mcp__claude_ai_Atlassian_MCP_2__`) 모두로** 허용한다.
+  2026-12-08 에 두 커넥터의 접두사가 뒤바뀌어(사내 mobaseasec 가 `MCP_2__` 로 이동) 한쪽만 허용한
+  목록으로는 발행이 막혔다. 커넥터마다 자기 사이트에만 닿으므로 둘 다 허용해도 다른 사이트에 쓰일 일은 없다.
+  정확한 목록은 `run.cmd` 가 정본이다.
+- `run.cmd` 는 결과 JSON 의 `permission_denials` 에 Atlassian 도구가 있으면 종료 코드를 **5** 로 바꾼다
+  (12-08 까지는 이 검사가 없어 발행 실패가 "성공"으로 보고됐다).
 - 무인 실행의 `--allowedTools` 는 `Bash(python *)` 로 **`python` 으로 시작하는 명령만** 허용한다.
   `cd ... && python ...` 처럼 앞에 다른 명령을 붙이면 매칭이 깨져 거부된다
   (`--permission-prompts none` 이라 물어보지도 않고 그대로 실패한다).
