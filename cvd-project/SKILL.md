@@ -14,7 +14,7 @@ description: "CVD(CodeViser, JnDTech) 과제 단위로 빌드 결과(FBL/APP/HSM
 - 사용법·옵션·종료 코드·폴더 구조·문제 해결의 정본은 저장소 **`docs/joule-flash.md`**. 조작·문제 해결 질문은 파일을 만들지 말고 그 문서를 읽고 답한다.
 - 코드 `src/joule/flash/` (CLI 진입점 `cli.py`), 라이팅 기본 틀 `src/joule/flash/assets/` 두 벌 - `cyt2bl_dual`(CYT2BL·듀얼) / `s32k3_single`(S32K3·싱글). 고칠 것이 생기면 저장소에서 고치고 `uv run pytest` (보드 없이 `tests/test_flash.py`).
 - 저장소가 없으면 멈추고 알린다 (회사 Gitea `asec_autotest_tool` 클론 필요).
-- **CVD 설치를 먼저 확인한다.** `scan` 의 `[CVD]` 줄. 기본 경로 `C:\JnDTech\CVI\CVD` 에 없으면 도구가 후보를 보이니 사용자에게 확인받고 모든 명령에 `--cvd-root <설치 폴더>`.
+- **CVD 설치를 먼저 확인한다.** `scan` 의 `[CVD]` 줄. 기본 경로 `C:\JnDTech\CVI\CVD` 에 없으면 도구가 후보를 보이니 사용자에게 확인받고 자리의 CVD 장비 파일(`configs/devices/cvd.toml`) `root` 에 설치 폴더를 적게 한다 (명령줄 `--cvd-root` 는 없다).
 - 생성된 `.csf` 는 손으로 고치지 않는다. 경로는 `flash` 인자나 `set` 으로 바꾼다.
 - 실행 계획대로 묻지 않고 도는 평가(`joule-run`)도 이 도구로 쓴다 - 그쪽은 계획을 만든 것이 확인이다.
 
