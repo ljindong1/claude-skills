@@ -123,8 +123,8 @@ uv run --directory <Joule> joule-verify <결선> full         (또는 joule-veri
 ### ⑤ 실행 — ②에서 고른 만큼
 
 ```
-uv run --directory <Joule> joule-verify full  <결선> --run   [--expect F1B1=<버전>] [--tc …] [--seconds N]
-uv run --directory <Joule> joule-verify <결선> basic --run   [--seconds N]
+uv run --directory <Joule> joule-verify full  <결선> --run   [--expect F1B1=<버전>] [--tc …]
+uv run --directory <Joule> joule-verify <결선> basic --run   # 수신 시간은 제어기 설정 [run] seconds
 uv run --directory <Joule> joule-verify <결선> basic --listen
 uv run --directory <Joule> joule-verify <결선> sleep          [--seconds N]
 uv run --directory <Joule> joule-verify deep  <결선> --run   [--tc …] [--expect DID=값]
