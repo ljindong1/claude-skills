@@ -98,7 +98,6 @@ description: "CVD(CodeViser, JnDTech) 과제 단위로 빌드 결과(FBL/APP/HSM
   **그 뒤로는 버전으로 고른다 (2026-11-13 부터)**: 사람이 고른 그 파일 이름을 다른 버전 폴더에서 찾아 주므로 `set --version 26B200`·`flash --version 26B200` 이 규정 저장소와 똑같이 돈다. 버전 이름이 영숫자(`26B100`)여도 된다. `cfg_version` 칸도 그 폴더 이름이 된다 - 손으로 적어 둔 값이 남아 있으면 `set --version <버전>` 한 번으로 맞는다.
 - **쓰기 전에 보드를 읽지 않는다** (HSM 이 없는 MCU). 읽으면 그 접속이 남아 이어지는 쓰기가 `IF !SYStem.Up()` 을 건너뛰고, 코어가 리셋·정지하지 않은 채로 구우면 돌고 있는 APP 가 알고리즘 자리(0x20400000)를 덮어써 `Download Failed (0xF0000126)` 가 난다 - **그때 플래시는 이미 지워진 뒤다** (2026-11-13 LT2 실기에서 겪고 둘 다 고쳤다: 굽기 직전 `SYStem.Down`+`SYStem.Up`+`InitSRAM`, 그리고 그 미리 읽기를 없앰).
 - **단독 `joule-flash` 는 쓰기 뒤 전원을 재투입하지 않는다** (bench 를 안 읽는다). 그대로 CAN 을 보면 ECU 가 조용하니 `joule-power <장비> cycle B+ --off-s 5` 로 넣는다. 기본 릴레이 장비가 아닌 bench 는 `--power <장비 이름>` 도 같이 준다 (TPMS 는 8채널 `relaybox_n4d8b08`).
-- **데이터 영역은 언제나 지워진다** - TPMS LT2 는 NvM 부품번호가 SW 버전(F1B1)을 고르므로, 쓰고 나면 `joule-verify tpms_rf_lt2 deep --tc-file 15_IDENT --run` 으로 다시 적어야 한다 (보드 쓰기라 사용자 확인 뒤).
 
 아래는 그 틀이 왜 그 모양인지와, 과제를 손봐야 할 때의 함정이다.
 
