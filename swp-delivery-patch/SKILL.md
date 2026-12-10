@@ -69,7 +69,7 @@ HAE 가 eCoDY-IMS 로 배포한 SWP 패치를 당사 제어기 프로젝트에 �
 | 설정 변경 (arxml) | 3-way 판정 → 수단 선택 → 적용 | `three-way-merge.md` §3·§4, `apply.md` §1·§3 | `three_way.py`, `arxml_block.py`, `history_trace.py`, `protected_check.py` |
 | 모듈 교체 · usercode | 당사 수정 탐지 → 교체 → 병합 | `three-way-merge.md` §5, `apply.md` §4 | `owner_edits.py` |
 | Harmonize | 버전 구간 확인 → 실행 → 결과 전수 대조. 입력(`bswmd`)을 Jenkins 가 만들므로 생성 도구가 없으면 **빌드 뒤에** 온다(jenkins-flow §3-1) | `apply.md` §5, `protected-settings.md` §6 | ECUC Compare, `protected_check.py` |
-| Generate · Validation | **Generate 는 Jenkins 가 기본**(jenkins-flow §3-1) → 정적 검수 (재대조·참조 끊김·ERR 대조) | `verification.md` §1 | `review_all.py`, `mobilgene-cli -validation` |
+| Generate · Validation | **Generate 는 Jenkins 가 기본**(jenkins-flow §3-1) → 정적 검수 (재대조·참조 끊김·ERR 대조) + **전체 점검**(패치와 무관, 예전부터 남은 이상까지) | `verification.md` §1 | `review_all.py`, `mobilgene-cli -validation`, `rx_name_check.py` |
 | 빌드 | 빌드 검수 (생성물 diff·남은 생성물·RAM/ROM) | `verification.md` §2 | `jenkins_wait.py`, `gen_diff_review.py`, `gen_stale_check.py`, `map_mem.py` |
 | 코드 영향 (수평전개·API 변경) | 코드 영향 판정 | `three-way-merge.md` §5.4 | `git grep`, `symbol_crosscheck.py` |
 | 버전업 | 버전 세 종류·위치·잔존 확인 | `apply.md` §6 | `version_bump_check.py` |
